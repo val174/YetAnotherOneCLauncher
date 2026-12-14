@@ -5,7 +5,7 @@
 
 ## Состояние
 
-Сделаны этапы 0–7 (правки личного списка проверены штатным стартером): ядро чтения списков, поиск платформ и запуск (Windows), главное окно с поиском, избранным и историей, редактирование личного списка, параметры запуска и сохранённые пароли, очистка кэша баз, веб-сервис и копии общих списков, проверка доступности баз. Следующий — этап 8, упаковка и выпуск. Подробности — в [docs/ROADMAP.md](docs/ROADMAP.md).
+Актуальная версия — **0.4.0** (тег и GitHub-релиз от 30.10.2026, Windows и Linux одним файлом). Сделаны этапы 0–7 и то, что появилось после 0.2 вне плана: метки баз, проекты 1C:EDT, обмен списками в JSON и резервные копии, настраиваемые горячие клавиши, оттенки темы, новый макет окна. Этап 8 выполнен частично: сборка одним файлом, автообновление и выпуск через GitHub Actions работают; установщика, portable-zip, AppImage/deb, `.desktop` и ассоциации `.v8i` нет. Журнал изменений — [CHANGELOG.md](CHANGELOG.md). Подробности — в [docs/ROADMAP.md](docs/ROADMAP.md).
 
 - [x] Каркас решения (Core, Platform, App, тесты)
 - [x] Чтение и запись `ibases.v8i` без потери данных (порядок секций, неизвестные ключи, комментарии, кодировка, переводы строк)
@@ -14,7 +14,7 @@
 - [x] Загрузка всех списков: личный и общие (`CommonInfoBases`, с раскрытием `%ПЕРЕМЕННЫХ%`), таймаут на сетевые пути, дедупликация
 - [x] Дерево папок и баз: по наименованию (по умолчанию) или свой порядок, как в штатном стартере; переключается щелчком по заголовку «Наименование». Перестановка при сортировке по наименованию записывает этот порядок в `ibases.v8i` и включает свой порядок. Отдельную папку можно упорядочить по наименованию из контекстного меню («Упорядочить папку по наименованию»)
 - [x] «Недавние» — отдельный режим (кнопка с часами): только последние запуски, свежие сверху, поиск среди них; добавлять, удалять и переставлять здесь нельзя. «Все базы» — возврат к общему списку
-- [x] «Избранное» — отдельный режим (звезда), как «Недавние»: только избранные, по наименованию. Три режима — переключатель (RadioButton с темой ToggleButton в Border.segmented), MainWindowViewModel.ListFilter
+- [x] «Избранное» — отдельный режим (звезда), как «Недавние»: только избранные, по наименованию. Режимы — переключатель (RadioButton с темой ToggleButton в Border.segmented), `MainWindowViewModel.ListFilter` (`BaseListFilter`: All, EdtProjects, Recent, Favorites); положения «Проекты 1C:EDT» нет, если проекты выключены или не найдены
 - [x] Ширина колонок списка (платформа, режим, последний запуск) меняется перетаскиванием границы в заголовке (Border.columnGrip), двойной щелчок — по умолчанию; хранится в Ui.ColumnWidths
 - [x] Место кнопок запуска в строке (Ui.RowLaunchPlacement: Right/Left): класс launchLeft у Grid.baseRow; DockPanel.Dock у Panel.rowLaunchCell задаётся только стилем. Слева — одна видимая всегда Button.rowLaunchMenu (▶), меню строит MainWindow.CreateRowLaunchMenu
 - [x] Подсветка запущенных баз (Ui.HighlightRunningBases, MainWindowViewModel.Running.cs): ICacheUsageProbe.CurrentUserPlatformProcesses + PlatformCommandLine.Parse каждые 3 с и сразу после запуска; Ellipse.runningDot в Grid.nameWithDot (колонки «*,Auto», прижата влево — точка сразу за текстом)
@@ -40,12 +40,24 @@
 - [x] Средства администрирования (вкладка настроек, AdminToolsView/AdminToolsViewModel, LauncherSettings.AdminTools): таблица «Инструменты» — имя, строка запуска (http/https — веб-сервис, иначе программа: AdminToolTarget, AdminToolIconStore.ResolveProgram), значок. AdminTool.Icon: null — авто (значок программы через IFileIconReader/SHGetFileInfo — вызовы под замком, параллельные возвращают пустой значок; значок сайта — AdminToolTarget.FaviconCandidates, кэш в памяти), `builtin:<id>` (BuiltInToolIcon), `file:<имя>` (копия в tool-icons, неиспользуемые удаляются в ApplySettings). По умолчанию: сервис — глобус, программа — плашка «App»
 - [x] Окно «Средства администрирования» (бывшая «Консоль кластера», ClusterConsoleWindow/ClusterConsoleViewModel; имена команд и классов прежние — от них зависят сохранённые горячие клавиши): инструменты (ClusterConsoleOption.ForTool, значок AdminToolIconView), черта, зарегистрированные консоли, черта, «Доступные к регистрации». Сервис — IProcessLauncher.OpenUrl, программа — AdminToolTarget.ResolveProgram + IProcessLauncher.OpenProgram (ShellExecute в Windows: .msc, ярлыки; не найдена — оболочке как есть). Настройка Network.PuskUrl читается только для переноса в AdminTools (LauncherSettings.MigratePuskUrl в конструкторе MainWindowViewModel)
 - [x] Пользователь и пароль базы; пароль — в Credential Manager (Windows) или связке ключей через `secret-tool` (Linux)
-- [x] Размер кэша у каждой базы, окно «Кэш баз» с кэшем удалённых баз, очистка насовсем (без корзины), «Очистить кэш и запустить»; кэш открытой базы не трогается; в контекстном меню — подменю «Открыть каталог кэша»: программный (Local) и пользовательский (Roaming)
-- [ ] Проверка поиска и запуска на Linux
+- [x] Размер кэша у каждой базы, окно «Кэш баз» с кэшем удалённых баз, очистка насовсем (без корзины), «Очистить кэш и запустить»; кэш открытой базы не трогается; в контекстном меню — подменю «Перейти»: «Каталог базы» (файловые), «Каталог проекта» (1C:EDT), «Кэш» → «Программный кэш» (Local) и «Пользовательский кэш» (Roaming)
+- [ ] Плотная проверка на Linux: запуск проверен вручную, ошибок нет, но поиск, платформы, кэш, пароли и `xdg-open` не гонялись
 - [x] Веб-сервис списков (`InternetService`, `WebCommonInfoBases`) — проверен на тестовом сервере, не на настоящем сервисе 1С
 - [x] Копии общих списков и списков с веб-сервиса: при недоступном источнике базы показываются из копии с датой
 - [x] Постепенная загрузка: личный список сразу, общие — по мере чтения; чтение списков и поиск платформ начинаются в фоне при старте процесса, ещё до окна, платформы ищутся параллельно со списками
 - [x] Фоновая проверка доступности баз (каталог, сервер 1С, веб-сервер), недоступные отмечены ⚠
+- [x] Метки баз (`Settings/InfoBaseTags.cs`, `MainWindowViewModel.Tags.cs`, `TagsEditorViewModel`/`TagsWindow`, `Controls/TagChip.cs`): произвольные метки с цветом, у папки — всем её базам; строка меток с отбором «И», `#метка` в поиске, показ в строках; порядок — перетаскиванием, кнопками и сортировкой (0.4.0); хранятся в `settings.json`, список баз не меняется
+- [x] Проекты 1C:EDT (`Core/Edt/EdtStart.cs`, `App/Services/EdtProjects.cs` — `IEdtProjects`, `MainWindowViewModel.Edt.cs`, `InfoBaseEditorViewModel.Edt.cs`): чтение `projects.json`/`products.json` из EDT Start, Java из `1cedt.ini` и компонентов 1С, запуск `1cedt.exe -data … -vm …`, режим `Ctrl+Shift+E`, привязка базы (`EdtProjectId`/`EdtWorkspace`), значок EDT из установленного EDT; всё выключается `Edt.ShowProjects`, файлы EDT только читаются
+- [x] Обмен списками (`Core/Exchange`: `InfoBaseListExchange`, `InfoBaseListFile`, `ListBackupStore`; `ImportListWindow`/`RestoreListWindow`): экспорт всего списка, базы или папки в JSON формата `YetAnotherOneCLauncher.InfoBaseList` v1, импорт «добавить»/«заменить», загрузка `.v8i`; перед импортом и восстановлением — копия в `list-backups` (последние 10), полоса «Вернуть прежний список»
+- [x] Дублирование базы и уникальность имён: «Дублировать»/Ctrl+перетаскивание — новая строка `Имя_копия` с новым `ID`; имена баз не повторяются во всех списках (без регистра и пробелов по краям), импорт такие пропускает
+- [x] Кэш шаблонов конфигураций (`Platforms/TemplateCache.cs`): `templates-cache.json` в данных лаунчера, просмотр каталогов только по кнопке «Обновить» в фоне, «Список обновлён … назад»
+- [x] Настраиваемые горячие клавиши (`App/Services/HotKeys.cs` — `HotKeyMap`/`HotKeyCommand`, `Ui.HotKeys`): переназначение в «Настройки → Горячие клавиши», проверка занятости и запрет мешать набору (без Ctrl/Alt — только F1–F24, Del — командам списка)
+- [x] Тема и макет: оттенки светлой и тёмной темы (`LightShade`/`DarkShade`, `Services/ThemeShades.cs`), «Панель команд» сверху или слева с меню «…» для не поместившихся кнопок (`MainWindow.ToolbarOverflow.cs`), объединённая строка заголовка, два стиля значков (`IconStyle.Flat`/`Plate`)
+- [x] Обновления (`Core/Updates`: `GitHubReleaseClient`, `UpdateChecker`, `ReleaseVersion`; `App/Services/UpdateService.cs`): режимы «Не использовать»/«Только проверка»/«Автообновление», проверка раз в сутки, баннеры «Доступна новая версия»/«Лаунчер обновлён», «Пропустить эту версию», скачивание рядом с exe, проверка размера и SHA-256, замена файла (`.old`/`.download` убираются при следующем запуске), в Linux — право на выполнение
+- [x] Распознавание строки подключения (`Parsing/ConnectionStringDetector.cs`): строка 1С, `/F`, `/S`, `/WS`, путь к каталогу или `1Cv8.1CD`, адрес из браузера, `srv\buh`
+- [x] «Сколько прошло» (`Formatting/RelativeTime.cs`): «5 минут назад» в колонке, второй строке и свойствах, точное время — в подсказке; пересчёт раз в минуту
+- [x] Значок приложения: вектор `assets/icon/app-icon.svg` и `make-icon.cs`, все размеры 16–256
+- [x] Порядок инструментов администрирования: ↑/↓, Alt+↑/↓, перетаскивание и разовая сортировка «Упорядочить»
 
 ## Сборка и запуск
 
@@ -65,14 +77,17 @@ dotnet publish src/YetAnotherOneCLauncher.App -p:PublishProfile=win-x64    # art
 dotnet publish src/YetAnotherOneCLauncher.App -p:PublishProfile=linux-x64  # artifacts/publish/linux-x64/YetAnotherOneCLauncher (собирается и на Windows)
 ```
 
-Файл около 63 МБ: внутри .NET, библиотеки отрисовки и заранее скомпилированный код (`PublishReadyToRun`), сборки сжаты (`EnableCompressionInSingleFile`). Замер на Windows: окно через ~1,5 с (без ReadyToRun ~2,1 с; вариант без сжатия, ~144 МБ, открывался за ~0,9 с — убран по решению пользователя). Библиотеки отрисовки лаунчер при первом запуске распаковывает в `%TEMP%\.net\YetAnotherOneCLauncher` (Linux: `~/.net`), поэтому первый старт новой версии дольше (~7–8 с со сжатием). Настройки и логи — в каталоге настроек пользователя, не рядом с файлом. Время открытия пишется в лог: «Окно открыто через …», «Список баз показан через …», «Платформы найдены …».
+Файл около 65 МБ (68 003 964 байт в релизе 0.4.0): внутри .NET, библиотеки отрисовки и заранее скомпилированный код (`PublishReadyToRun`), сборки сжаты (`EnableCompressionInSingleFile`). Замер на Windows: окно через ~1,5 с (без ReadyToRun ~2,1 с; вариант без сжатия, ~144 МБ, открывался за ~0,9 с — убран по решению пользователя). Библиотеки отрисовки лаунчер при первом запуске распаковывает в `%TEMP%\.net\YetAnotherOneCLauncher` (Linux: `~/.net`), поэтому первый старт новой версии дольше (~7–8 с со сжатием). Настройки и логи — в каталоге настроек пользователя, не рядом с файлом. Время открытия пишется в лог: «Окно открыто через …», «Список баз показан через …», «Платформы найдены …».
 
-`scripts/publish.ps1 -Version 0.2.0` задаёт версию программы (иначе — `<Version>` из `Directory.Build.props`).
+`scripts/publish.ps1 -Version 0.4.0` задаёт версию программы (иначе — `<Version>` из `Directory.Build.props`; сейчас там 0.4.0).
 
-**Релиз и обновления.** Лаунчер обновляется из релизов GitHub (`Core/Updates`: `GitHubReleaseClient`, `UpdateChecker`; установка — `App/Services/UpdateService`): берётся самый новый опубликованный (не черновик, не prerelease) релиз с `target_commitish == main`, версия из тега, файл `YetAnotherOneCLauncher.exe` (Windows) или `YetAnotherOneCLauncher` (Linux), проверка SHA-256 по полю `digest`. Выпуск: поднять `<Version>` в `Directory.Build.props`, влить в `main`, поставить на коммит из `main` тег версии (`0.2.0` или `v0.2.0`) и отправить его — `.github/workflows/release.yml` прогонит тесты, соберёт оба файла с версией из тега и создаст релиз (`--target main`) с обоими файлами. Релиз можно запустить и вручную (`workflow_dispatch` с тегом).
+**Скриншоты для страницы GitHub** — `docs/screenshots` (светлый набор) и `docs/screenshots/dark` (тёмный, оттенок «Графит»). Тесты интерфейса сохраняют кадры в PNG, если задан `YAOCL_SCREENSHOTS`; `YAOCL_SCREENSHOTS_THEME=dark` делает их тёмными. `powershell -File scripts/screenshots.ps1 [-Theme dark]` снимает набор заново и раскладывает под именами из README. Кадры headless — строки заголовка окна на них нет, это ожидаемо.
 
-Предупреждения компилятора и анализаторов считаются ошибками (`TreatWarningsAsErrors`, `AnalysisLevel=latest-recommended`).
-CI (GitHub Actions, `.github/workflows/ci.yml`) собирает решение и запускает тесты на Windows и Linux. Релизы — `.github/workflows/release.yml` (см. «Релиз и обновления»).
+**Релиз и обновления.** Лаунчер обновляется из релизов GitHub (`Core/Updates`: `GitHubReleaseClient`, `UpdateChecker`; установка — `App/Services/UpdateService`): берётся самый новый опубликованный (не черновик, не prerelease) релиз с `target_commitish == main`, версия из тега, файл `YetAnotherOneCLauncher.exe` (Windows) или `YetAnotherOneCLauncher` (Linux), проверка SHA-256 по полю `digest`. Выпуск: поднять `<Version>` в `Directory.Build.props`, влить в `main`, поставить на коммит из `main` тег версии (`0.4.0` или `v0.4.0`) и отправить его — `.github/workflows/release.yml` прогонит тесты, соберёт оба файла с версией из тега и создаст релиз (`--target main`) с обоими файлами. Релиз можно запустить и вручную (`workflow_dispatch` с тегом).
+
+Предупреждения компилятора и анализаторов считаются ошибками (`TreatWarningsAsErrors`, `AnalysisLevel=latest-recommended`), стиль из `.editorconfig` проверяется при сборке.
+Тесты: 470 методов (Core — 273, App — 197), с учётом `InlineData` — около 650 случаев. Тесты окон и разметки — Avalonia.Headless со Skia; если задан `YAOCL_SCREENSHOTS`, кадры сохраняются в PNG.
+CI (GitHub Actions, `.github/workflows/ci.yml`) собирает решение и запускает тесты на Windows и Linux; прогоны на `main` зелёные (последний — 30.10.2026). Релизы — `.github/workflows/release.yml` (см. «Релиз и обновления»).
 
 Лог приложения: `<каталог настроек>/logs/launcher-<дата>.log`, то есть `%APPDATA%\YetAnotherOneCLauncher\logs` в Windows и `~/.config/YetAnotherOneCLauncher/logs` в Linux. В отладочной сборке пишутся и сообщения уровня Debug.
 
@@ -80,36 +95,65 @@ CI (GitHub Actions, `.github/workflows/ci.yml`) собирает решение 
 
 ```
 src/
-  YetAnotherOneCLauncher.Core/       логика без UI и без привязки к ОС
+  YetAnotherOneCLauncher.Core/       логика без UI; ОС — только через BCL
     Text/        TextFileCodec: определение кодировки (BOM, UTF-16 без BOM, UTF-8, Windows-1251)
-    Parsing/     V8iDocument/V8iSection/IniLine, StarterConfig, ConnectionString
-    Model/       InfoBase, InfoBaseFolder, ListSource, FolderPaths, V8iKeys
-    Catalog/     InfoBaseCatalogLoader, InfoBaseCatalog, CatalogTreeBuilder, ListCache (копии списков), WebInfoBaseListClient
+    Parsing/     V8iDocument/V8iSection/V8iParser/V8iWriter, IniLine, StarterConfig,
+                 ConnectionString, ConnectionStringDetector
+    Model/       InfoBase, InfoBaseFolder, CatalogEntry, ListSource, FolderPaths, V8iKeys, AppArchitecture
+    Catalog/     InfoBaseCatalogLoader, InfoBaseCatalog, CatalogTree, CatalogSources, CatalogWarning,
+                 ListCache (копии списков), WebInfoBaseListClient
     Availability/ AvailabilityChecker (каталог, TCP к серверу 1С и веб-серверу)
-    Platforms/   PlatformVersion, VersionMask, PlatformScanner, PlatformSelector, ExecutableHeader
-    Launching/   LaunchPlanner (клиент, платформа, командная строка), OneCCommandLine
+    Platforms/   PlatformVersion (маски), PlatformScanner, PlatformSelector, PlatformInstallation,
+                 ExecutableHeader, StarterLocator, TemplateScanner, TemplateCache
+    Launching/   LaunchPlanner, LaunchRequest, OneCCommandLine, PlatformCommandLine, ParameterTemplate
     Search/      InfoBaseSearch, KeyboardLayout
-    Cache/       CacheScanner, CacheReport (кэш по базам и без хозяина), CacheCleaner
-    Settings/    LauncherSettings, SettingsStore (settings.json), LauncherUserData (избранное, история)
-    Editing/     PersonalListEditor (правки документа), PersonalListStore (запись без потери чужих изменений), InfoBaseDraft
+    Cache/       CacheScanner, CacheReport, CacheCleaner, CacheModels
+    Settings/    LauncherSettings, SettingsStore (settings.json), LauncherUserData,
+                 AdminTools, EdtSettings, InfoBaseTags, UpdateSettings
+    Editing/     PersonalListEditor, PersonalListStore, InfoBaseDraft, InfoBaseCreation, EntryRef
+    Exchange/    InfoBaseListExchange (JSON), InfoBaseListFile, ListBackupStore (list-backups)
+    Edt/         EdtStart: проекты EDT Start, Java, строка запуска, привязки
+    Formatting/  RelativeTime
+    Updates/     GitHubReleaseClient, UpdateChecker, ReleaseVersion
     IO/          AtomicFileWriter
   YetAnotherOneCLauncher.Platform/   всё, что зависит от ОС
-    Abstractions/  IPlatformPaths, IPlatformLocator, IProcessLauncher, ICredentialStore, ICacheUsageProbe
-    PlatformLocator, ProcessLauncher
-    Windows/, Linux/          WindowsCredentialStore (Credential Manager), SecretToolCredentialStore,
-                 проверка занятости кэша
-  YetAnotherOneCLauncher.App/        Avalonia UI; AppServices — контейнер и лог (Serilog)
-    ViewModels/  MainWindowViewModel, InfoBaseViewModel, узлы дерева и строки списка
-    Services/    LaunchCoordinator, UserSettingsService, диалоги, буфер обмена, тема
-    Controls/    HighlightTextBlock
+    Abstractions/  IPlatformPaths, IPlatformLocator, IProcessLauncher, ICredentialStore,
+                   ICacheUsageProbe, ICacheServices, IJumpList, IClusterConsole, IFileIconReader
+    PlatformLocator, ProcessLauncher, PlatformProcesses, PlatformServices
+    Windows/       WindowsPlatformPaths, WindowsCredentialStore, WindowsCacheUsageProbe,
+                   WindowsJumpList, WindowsClusterConsole, WindowsFileIconReader,
+                   WindowsForeground, WindowsElevation, WindowCaption
+    Linux/         LinuxPlatformPaths, SecretToolCredentialStore, LinuxCacheServices
+  YetAnotherOneCLauncher.App/        Avalonia UI; AppServices — DI и лог (Serilog)
+    ViewModels/    MainWindowViewModel (+ .Editing, .Launching, .Running, .Cache, .Network, .Tags,
+                   .Edt, .Exchange, .Backups, .Settings, .Layout, .Creation, .JumpList, .ClusterConsole,
+                   .Updates), InfoBaseViewModel, InfoBaseEditorViewModel (+ .Creation, .Templates,
+                   .ConnectionString, .Edt, .Tags), SettingsViewModel, LaunchParametersViewModel,
+                   AdminToolsViewModel, CacheManagerViewModel, ClusterConsoleViewModel,
+                   TagsEditorViewModel, TagPickerViewModel, NewTagViewModel, ImportListViewModel,
+                   RestoreListViewModel, GroupPickerViewModel, ParameterTemplatesViewModel и др.
+    Services/      LaunchCoordinator, LaunchRequestChannel, UserSettingsService, StartupCatalog
+                   (CatalogLoad), ListChangeWatcher, InstanceLock, HotKeys, ThemeShades, UiServices
+                   (диалоги, окна, буфер, тема), EdtProjects, AdminToolIconStore, UpdateService
+    Controls/      HighlightTextBlock, RowStripe, TagChip, TagReordering, WindowTitleBar, ToolIcon,
+                   AdminToolIconView, FitPanel, ToolbarConverters
+    Окна:          MainWindow (+ Tray, ToolbarOverflow), InfoBaseEditorWindow, SettingsWindow,
+                   LaunchParametersWindow, CacheManagerWindow, ClusterConsoleWindow, TagsWindow,
+                   NewTagWindow, GroupPickerWindow, ImportListWindow, RestoreListWindow,
+                   AboutWindow, MessageDialog, InputDialog
+    Вкладки:       AdminToolsView, ParameterTemplatesView, TagPickerView (в окне настроек)
 tests/
-  YetAnotherOneCLauncher.Core.Tests/ xUnit; образцы файлов в Fixtures/
-  YetAnotherOneCLauncher.App.Tests/  xUnit v3 + Avalonia.Headless: ViewModel и окно с клавиатурой
+  YetAnotherOneCLauncher.Core.Tests/ xUnit; синтетические образцы в Fixtures/
+  YetAnotherOneCLauncher.App.Tests/  xUnit v3 + Avalonia.Headless: ViewModel, окно, клавиатура
+docs/
+  ROADMAP.md, ICON-VARIANTS.md, screenshots/ — снимки окон для README (в dark/ — тёмный набор)
 ```
 
-Правило: **Core ничего не знает об ОС и UI**. Пути 1С передаются в ядро из `Platform`. Из инфраструктуры Core зависит только от `Microsoft.Extensions.Logging.Abstractions`; классы Core работают и без логгера.
+Правило: **Core не знает об UI и не зависит от проекта `Platform`**. Пути 1С и всё, что требует ОС, передаются в ядро из `Platform`. Из инфраструктуры Core зависит только от `Microsoft.Extensions.Logging.Abstractions`; классы Core работают и без логгера. Сейчас в Core остаются точечные проверки ОС через BCL (`OperatingSystem`, `Environment.SpecialFolder`) — сравнение путей, нормализация ключа, каталоги JDK в `Core/Edt`; новые ОС-зависимости лучше добавлять в `IPlatformPaths`.
 
 ## Клавиши
+
+Значения по умолчанию; сочетания, кроме Enter, двойного щелчка, Esc, Ins и ↓ из поиска, переназначаются в «Настройки → Горячие клавиши».
 
 | Клавиши | Действие |
 |---|---|
@@ -121,6 +165,9 @@ tests/
 | Esc, Ctrl+Q | очистить поиск |
 | Ctrl+F | к полю поиска |
 | Ctrl+D | избранное |
+| Ctrl+Shift+E | режим «Проекты 1C:EDT»; повторно — все базы |
+| Ctrl+Shift+S | сохранить список в файл JSON |
+| Ctrl+Shift+O | загрузить список из файла JSON |
 | F5 | перечитать списки и платформы |
 | Ctrl+N, Ins | новая база |
 | Ctrl+Shift+N | новая папка |
@@ -149,8 +196,26 @@ tests/
 - **Новые записи — как у штатного стартера:** те же ключи в том же порядке, `ID` — новый GUID, порядок — с шагом 16384. Меняются только затронутые строки.
 - **Параметры запуска** применяются по порядку: `AdditionalParameters` из списка, параметры папок (от верхней к вложенной), параметры базы, разовые. Хранятся в настройках лаунчера, список баз не меняется.
 - **Пароли — только в хранилище ОС.** В `settings.json` лежит ключ записи, в логе и на экране — `/P ***`. Если пароль не прочитался, база всё равно запускается, и 1С спрашивает пароль сама.
-- **Кэш удаляется только целыми каталогами баз** (имя — GUID); служебные каталоги платформы не трогаются. Каталог, файлы которого открыты, пропускается целиком, а не удаляется наполовину. Удаление — насовсем, без корзины; по умолчанию только кэш, без локальных настроек пользователя (Roaming).
+- **Кэш удаляется только целыми каталогами баз** (имя — GUID); служебные каталоги платформы не трогаются. Перед очисткой лаунчер смотрит процессы `1cv8`/`1cv8c` только текущего пользователя и их командные строки (`/S`, `/F`, `/WS`, `/IBConnectionString`, `/IBName`): база, которая открыта, не очищается. Каталог, файлы которого открыты, пропускается целиком, а не удаляется наполовину. Удаление — насовсем, без корзины; по умолчанию только кэш, без локальных настроек пользователя (Roaming).
 - **ViewModel не зависят от Avalonia:** окна, диалоги, буфер обмена и тема — за интерфейсами, поэтому логика окна проверяется обычными тестами, а разметка и клавиатура — headless-тестами.
+- **Метки хранятся в настройках лаунчера** (`Tags`, `InfoBaseTags`), список баз не меняется; отбор по нескольким меткам — «И»; `#метка` в поиске; у папки метка ставится всем её базам; порядок меток общий для строки меток и окна «Метки».
+- **Проекты 1C:EDT только читаются** из EDT Start (`projects.json`, `products.json`); связь базы с проектом — в настройках (`EdtProjectId`, `EdtWorkspace`), файлы EDT лаунчер не меняет; выключение `Edt.ShowProjects` не удаляет связи.
+- **Обмен списками** — свой JSON-формат `YetAnotherOneCLauncher.InfoBaseList` версии 1; ключи `.v8i` переносятся без потерь, пароли не экспортируются никогда; перед импортом и восстановлением — копия в `list-backups` (последние 10) и возможность вернуть прежний список.
+- **Имена баз уникальны во всех списках** (без учёта регистра и пробелов по краям): форма не даёт сохранить занятое имя, импорт такие базы пропускает; копия из общего списка получает «Имя (копия)», дубликат — «Имя_копия».
+- **Горячие клавиши** — `Ui.HotKeys` (хранятся только отличия от значений по умолчанию); без Ctrl/Alt разрешены F1–F24, Del — только командам списка; одно сочетание не может быть у двух команд.
+- **Тема** — одна тема Fluent с палитрами `ThemeShades` (4 светлых и 4 тёмных оттенка); смена применяется к открытым окнам без перезапуска.
+- **Обновления** — только опубликованные релизы `main`; режим по умолчанию — «Только проверка», интервал — сутки; файл проверяется по размеру и SHA-256 и заменяет exe; если каталог недоступен для записи, лаунчер предлагает скачать вручную.
+- **Кэш шаблонов** — `templates-cache.json`; каталоги шаблонов просматриваются только по кнопке «Обновить» в фоне; пропавший шаблон не даёт создать базу.
+- **«Сколько прошло»** (`RelativeTime`) считается по календарю, обновляется раз в минуту и только когда окно не свёрнуто.
+
+## Известные ограничения
+
+- **Linux:** сборка и тесты в CI есть, запуск проверен вручную (ошибок нет), но плотного прогона не было: `secret-tool`, старая раскладка `/opt/1C/v8.3/<arch>`, `xdg-open`, кэш.
+- **Настоящий `InternetService` 1С** не проверялся — только совместимый тестовый сервер и реализация `klimenko-1c/infobases`.
+- **Создание серверной базы** на реальном кластере не проверялось.
+- **Упаковки для пользователя нет:** только один файл; нет установщика, portable-zip, AppImage/deb, `.desktop` и ассоциации `.v8i`.
+- **Реальных образцов в Fixtures нет** — только синтетические `ibases_sample.v8i`, `1cestart_sample.cfg`, `github_releases.json`.
+- **Строки не вынесены в ресурсы** — интерфейс только русский, локализация запланирована.
 
 ## Образцы файлов для тестов
 
@@ -158,4 +223,4 @@ tests/
 
 ## План дальше
 
-Подробный план по этапам с критериями готовности и вехами выпусков — в [docs/ROADMAP.md](docs/ROADMAP.md).
+Установщик пока отложен (сначала доработки); из этапа 8 остаются portable-zip, AppImage/deb, `.desktop` и ассоциация `.v8i`, плюс плотная проверка Linux. Полный план с критериями готовности и вехами выпусков — в [docs/ROADMAP.md](docs/ROADMAP.md).

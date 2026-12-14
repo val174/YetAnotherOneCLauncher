@@ -7,9 +7,11 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using YetAnotherOneCLauncher.App.Controls;
+using YetAnotherOneCLauncher.App.Services;
 using YetAnotherOneCLauncher.App.ViewModels;
 using YetAnotherOneCLauncher.Core.Launching;
 using YetAnotherOneCLauncher.Core.Settings;
@@ -1309,6 +1311,19 @@ public class MainWindowTests
         if (string.IsNullOrWhiteSpace(directory))
         {
             return;
+        }
+
+        // Второй набор кадров для страницы: YAOCL_SCREENSHOTS_THEME=dark.
+        // Оттенки — как по умолчанию в приложении: «Белый» и «Графит». Первый вызов сбрасывает
+        // оттенки, если тема приложения пересоздана между тестами, а _applied помнит прежнюю пару.
+        var forcedTheme = Environment.GetEnvironmentVariable("YAOCL_SCREENSHOTS_THEME");
+        if (!string.IsNullOrWhiteSpace(forcedTheme))
+        {
+            ThemeShades.Apply(Avalonia.Application.Current!, LightShade.White, DarkShade.Black);
+            ThemeShades.Apply(Avalonia.Application.Current!, LightShade.White, DarkShade.Graphite);
+            window.RequestedThemeVariant = forcedTheme.Equals("dark", StringComparison.OrdinalIgnoreCase)
+                ? ThemeVariant.Dark
+                : ThemeVariant.Light;
         }
 
         Directory.CreateDirectory(directory);
