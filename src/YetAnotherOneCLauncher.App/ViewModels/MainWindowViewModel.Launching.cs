@@ -83,6 +83,39 @@ public sealed partial class MainWindowViewModel
         }
     }
 
+    /// <summary>Выбрать версию платформы для базы и запомнить её в настройках лаунчера.</summary>
+    [RelayCommand]
+    private async Task ChoosePlatformVersionAsync(InfoBaseViewModel? target)
+    {
+        target ??= SelectedInfoBase;
+        if (target is null)
+        {
+            return;
+        }
+
+        var choices = PlatformChoicesFor(target);
+        if (choices.Count == 0)
+        {
+            await _dialogs.ShowMessageAsync("Платформа", "Установленные платформы 1С не найдены.").ConfigureAwait(true);
+            return;
+        }
+
+        var labels = choices.Select(c => c.Label).ToList();
+        var index = await _dialogs
+            .ChooseAsync("Выбор версии платформы", $"Версия платформы для «{target.Name}»:", labels)
+            .ConfigureAwait(true);
+        if (index is not { } selected || selected < 0 || selected >= choices.Count)
+        {
+            return;
+        }
+
+        _settings.UserData.SetPlatformVersionOverride(target.InfoBase, choices[selected].Version);
+        _settings.RequestSave();
+        target.Refresh();
+        UpdatePlatformColumn([target]);
+        StatusText = $"Платформа для «{target.Name}»: {choices[selected].Label}.";
+    }
+
     /// <summary>Запуск с разовыми параметрами, пользователем, клиентом или платформой (F6): режим выбирается в окне.</summary>
     [RelayCommand(CanExecute = nameof(CanLaunch))]
     private Task LaunchWithParametersAsync(InfoBaseViewModel? target) => LaunchWithParametersAsync(target, presetMode: null);
@@ -420,7 +453,7 @@ public sealed partial class MainWindowViewModel
 
                 case LaunchPlan.ConfirmFallback fallback:
                     var mask = target.PlatformVersionOverride ?? target.InfoBase.Version ?? _starterDefaultVersion;
-                    target.SetPlatform($"{mask} — нет", fallback.Question, missing: true);
+                    target.SetPlatform($"⚠ {mask} — нет", fallback.Question + "\nНажмите, чтобы выбрать версию.", missing: true);
                     break;
 
                 case LaunchPlan.OpenInBrowser:
@@ -431,6 +464,12 @@ public sealed partial class MainWindowViewModel
                     target.SetPlatform("—", failed.Message, missing: true);
                     break;
             }
+        }
+
+        if (SelectedInfoBase is not null)
+        {
+            OnPropertyChanged(nameof(IsFallbackPlatformAvailable));
+            OnPropertyChanged(nameof(FallbackPlatformActionText));
         }
     }
 

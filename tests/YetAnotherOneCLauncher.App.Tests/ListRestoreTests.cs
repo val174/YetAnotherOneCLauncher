@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -152,25 +152,6 @@ public class ListRestoreTests
         Assert.Contains(Path.Combine(fixture.Directory, "list-backups"), fixture.Processes.OpenedFolders);
     }
 
-    [Fact]
-    public async Task Settings_restore_button_opens_restore_window()
-    {
-        using var fixture = new ViewModelFixture();
-        await fixture.LoadAsync();
-        Task? restoring = null;
-        fixture.Dialogs.SettingsEditor = settings =>
-        {
-            restoring = settings.RestoreListJsonCommand.ExecuteAsync(null);
-            return false;
-        };
-
-        await fixture.ViewModel.OpenSettingsCommand.ExecuteAsync(null);
-        await restoring!;
-
-        var restore = Assert.Single(fixture.Dialogs.RestoreForms);
-        Assert.False(restore.HasRows);
-    }
-
     [AvaloniaFact]
     public async Task Banner_menu_item_and_restore_window_are_shown()
     {
@@ -198,3 +179,4 @@ public class ListRestoreTests
         dialog.Close();
     }
 }
+

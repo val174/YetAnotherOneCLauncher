@@ -5,7 +5,7 @@
 
 ## Состояние
 
-Актуальная версия — **0.4.0** (тег и GitHub-релиз от 30.10.2026, Windows и Linux одним файлом). Сделаны этапы 0–7 и то, что появилось после 0.2 вне плана: метки баз, проекты 1C:EDT, обмен списками в JSON и резервные копии, настраиваемые горячие клавиши, оттенки темы, новый макет окна. Этап 8 выполнен частично: сборка одним файлом, автообновление и выпуск через GitHub Actions работают; установщика, portable-zip, AppImage/deb, `.desktop` и ассоциации `.v8i` нет. Журнал изменений — [CHANGELOG.md](CHANGELOG.md). Подробности — в [docs/ROADMAP.md](docs/ROADMAP.md).
+Версия в подготовке — **0.5.0** (последний выпущенный релиз — 0.4.0 от 30.10.2026, Windows и Linux одним файлом). Сделаны этапы 0–7 и то, что появилось после 0.2 вне плана: метки баз, проекты 1C:EDT, обмен списками в JSON и резервные копии, настраиваемые горячие клавиши, оттенки темы, новый макет окна, рабочее место, пресеты интерфейса, массовые действия, профиль отладки 1С. Этап 8 выполнен частично: сборка одним файлом, автообновление и выпуск через GitHub Actions работают; установщика, portable-zip, AppImage/deb, `.desktop` и ассоциации `.v8i` нет. Журнал изменений — [CHANGELOG.md](CHANGELOG.md). Подробности — в [docs/ROADMAP.md](docs/ROADMAP.md).
 
 - [x] Каркас решения (Core, Platform, App, тесты)
 - [x] Чтение и запись `ibases.v8i` без потери данных (порядок секций, неизвестные ключи, комментарии, кодировка, переводы строк)
@@ -46,18 +46,23 @@
 - [x] Копии общих списков и списков с веб-сервиса: при недоступном источнике базы показываются из копии с датой
 - [x] Постепенная загрузка: личный список сразу, общие — по мере чтения; чтение списков и поиск платформ начинаются в фоне при старте процесса, ещё до окна, платформы ищутся параллельно со списками
 - [x] Фоновая проверка доступности баз (каталог, сервер 1С, веб-сервер), недоступные отмечены ⚠
-- [x] Метки баз (`Settings/InfoBaseTags.cs`, `MainWindowViewModel.Tags.cs`, `TagsEditorViewModel`/`TagsWindow`, `Controls/TagChip.cs`): произвольные метки с цветом, у папки — всем её базам; строка меток с отбором «И», `#метка` в поиске, показ в строках; порядок — перетаскиванием, кнопками и сортировкой (0.4.0); хранятся в `settings.json`, список баз не меняется
+- [x] Метки баз (`Settings/InfoBaseTags.cs`, `MainWindowViewModel.Tags.cs`, `TagsEditorViewModel`/`TagsWindow`, `Controls/TagChip.cs`): произвольные метки с цветом, у папки — всем её базам; строка меток с отбором «И», `#метка` в поиске, показ в строках; при отборе несовместимые метки скрываются, счётчики считаются по подходящим базам; порядок — перетаскиванием в строке меток и панели навигации, кнопками и сортировкой; хранятся в `settings.json`, список баз не меняется
 - [x] Проекты 1C:EDT (`Core/Edt/EdtStart.cs`, `App/Services/EdtProjects.cs` — `IEdtProjects`, `MainWindowViewModel.Edt.cs`, `InfoBaseEditorViewModel.Edt.cs`): чтение `projects.json`/`products.json` из EDT Start, Java из `1cedt.ini` и компонентов 1С, запуск `1cedt.exe -data … -vm …`, режим `Ctrl+Shift+E`, привязка базы (`EdtProjectId`/`EdtWorkspace`), значок EDT из установленного EDT; всё выключается `Edt.ShowProjects`, файлы EDT только читаются
 - [x] Обмен списками (`Core/Exchange`: `InfoBaseListExchange`, `InfoBaseListFile`, `ListBackupStore`; `ImportListWindow`/`RestoreListWindow`): экспорт всего списка, базы или папки в JSON формата `YetAnotherOneCLauncher.InfoBaseList` v1, импорт «добавить»/«заменить», загрузка `.v8i`; перед импортом и восстановлением — копия в `list-backups` (последние 10), полоса «Вернуть прежний список»
 - [x] Дублирование базы и уникальность имён: «Дублировать»/Ctrl+перетаскивание — новая строка `Имя_копия` с новым `ID`; имена баз не повторяются во всех списках (без регистра и пробелов по краям), импорт такие пропускает
 - [x] Кэш шаблонов конфигураций (`Platforms/TemplateCache.cs`): `templates-cache.json` в данных лаунчера, просмотр каталогов только по кнопке «Обновить» в фоне, «Список обновлён … назад»
 - [x] Настраиваемые горячие клавиши (`App/Services/HotKeys.cs` — `HotKeyMap`/`HotKeyCommand`, `Ui.HotKeys`): переназначение в «Настройки → Горячие клавиши», проверка занятости и запрет мешать набору (без Ctrl/Alt — только F1–F24, Del — командам списка)
-- [x] Тема и макет: оттенки светлой и тёмной темы (`LightShade`/`DarkShade`, `Services/ThemeShades.cs`), «Панель команд» сверху или слева с меню «…» для не поместившихся кнопок (`MainWindow.ToolbarOverflow.cs`), объединённая строка заголовка, два стиля значков (`IconStyle.Flat`/`Plate`)
+- [x] Тема и макет: оттенки светлой и тёмной темы (`LightShade`/`DarkShade`, `Services/ThemeShades.cs`), «Панель команд» сверху или слева с меню «…» для не поместившихся кнопок (`MainWindow.ToolbarOverflow.cs`), объединённая строка заголовка, два стиля значков (`IconStyle.Flat`/`Plate`); светлые темы с белыми карточками/полями и более тёмными панелями, выделенная строка — мягкий тинт + акцентная полоска слева, «Новая база» в рабочем месте нейтральная
 - [x] Обновления (`Core/Updates`: `GitHubReleaseClient`, `UpdateChecker`, `ReleaseVersion`; `App/Services/UpdateService.cs`): режимы «Не использовать»/«Только проверка»/«Автообновление», проверка раз в сутки, баннеры «Доступна новая версия»/«Лаунчер обновлён», «Пропустить эту версию», скачивание рядом с exe, проверка размера и SHA-256, замена файла (`.old`/`.download` убираются при следующем запуске), в Linux — право на выполнение
 - [x] Распознавание строки подключения (`Parsing/ConnectionStringDetector.cs`): строка 1С, `/F`, `/S`, `/WS`, путь к каталогу или `1Cv8.1CD`, адрес из браузера, `srv\buh`
 - [x] «Сколько прошло» (`Formatting/RelativeTime.cs`): «5 минут назад» в колонке, второй строке и свойствах, точное время — в подсказке; пересчёт раз в минуту
 - [x] Значок приложения: вектор `assets/icon/app-icon.svg` и `make-icon.cs`, все размеры 16–256
 - [x] Порядок инструментов администрирования: ↑/↓, Alt+↑/↓, перетаскивание и разовая сортировка «Упорядочить»
+- [x] Рабочее место (`ToolbarPlacement.Left` + `NavigationCollapsed`): панель навигации с разделами «Список», «Папки», «Метки», «Источники» (`MainWindowViewModel.Navigation.cs`), сворачиваемые заголовки, поиск по центру шапки с динамическим сдвигом при сужении (`MainWindow.FitSearchBox`), свойства и кнопки запуска в правой панели; пресет «Рабочее место» по умолчанию — без кнопок запуска в строках
+- [x] Массовый выбор и массовые действия (`MainWindowViewModel.MultiSelect.cs`, `SelectionBar`): чекбоксы в режиме выбора, Ctrl/Shift+щелчок, «Запустить», «В избранное», «Метки», «Ещё» (копирование, смена сервера, очистка кэша/меток, удаление, тип отладки 1С)
+- [x] Пресеты интерфейса (`Settings/UiPresets.cs`, `Exchange/UiPresetExchange.cs`, `SettingsViewModel.Presets.cs`): встроенные «Классический» и «Рабочее место», свои пресеты, импорт/экспорт JSON, применение в черновике настроек; вкладка «Внешний вид» — «Оформление» перед «Пресетами»
+- [x] Резервные копии (`Backup/SettingsBackup.cs`, `BackupsViewModel`, вкладка «Резервные копии»): настройки/пресеты/метки/горячие клавиши, личный список, средства администрирования и значки; архив `.yaocl-backup.zip` с SHA-256, восстановление, автоматические копии
+- [x] Профиль отладки 1С (`Debugging/DebuggerProfileEditor.cs`, `Services/DebuggerProfileService.cs`): `1Cv8.pfl`, смена `debuggerType`/`debugServerType` (Windows), dry-run, резервная копия, атомарная запись, реальный структурированный формат и заполнение пустого блока `debug`; на Linux скрыто
 
 ## Сборка и запуск
 
@@ -77,16 +82,16 @@ dotnet publish src/YetAnotherOneCLauncher.App -p:PublishProfile=win-x64    # art
 dotnet publish src/YetAnotherOneCLauncher.App -p:PublishProfile=linux-x64  # artifacts/publish/linux-x64/YetAnotherOneCLauncher (собирается и на Windows)
 ```
 
-Файл около 65 МБ (68 003 964 байт в релизе 0.4.0): внутри .NET, библиотеки отрисовки и заранее скомпилированный код (`PublishReadyToRun`), сборки сжаты (`EnableCompressionInSingleFile`). Замер на Windows: окно через ~1,5 с (без ReadyToRun ~2,1 с; вариант без сжатия, ~144 МБ, открывался за ~0,9 с — убран по решению пользователя). Библиотеки отрисовки лаунчер при первом запуске распаковывает в `%TEMP%\.net\YetAnotherOneCLauncher` (Linux: `~/.net`), поэтому первый старт новой версии дольше (~7–8 с со сжатием). Настройки и логи — в каталоге настроек пользователя, не рядом с файлом. Время открытия пишется в лог: «Окно открыто через …», «Список баз показан через …», «Платформы найдены …».
+Файл около 65 МБ (68 532 520 байт в сборке 0.5.0, 68 003 964 байт в релизе 0.4.0): внутри .NET, библиотеки отрисовки и заранее скомпилированный код (`PublishReadyToRun`), сборки сжаты (`EnableCompressionInSingleFile`). Замер на Windows: окно через ~1,5 с (без ReadyToRun ~2,1 с; вариант без сжатия, ~144 МБ, открывался за ~0,9 с — убран по решению пользователя). Библиотеки отрисовки лаунчер при первом запуске распаковывает в `%TEMP%\.net\YetAnotherOneCLauncher` (Linux: `~/.net`), поэтому первый старт новой версии дольше (~7–8 с со сжатием). Настройки и логи — в каталоге настроек пользователя, не рядом с файлом. Время открытия пишется в лог: «Окно открыто через …», «Список баз показан через …», «Платформы найдены …».
 
-`scripts/publish.ps1 -Version 0.4.0` задаёт версию программы (иначе — `<Version>` из `Directory.Build.props`; сейчас там 0.4.0).
+`scripts/publish.ps1 -Version 0.5.0` задаёт версию программы (иначе — `<Version>` из `Directory.Build.props`; сейчас там 0.5.0).
 
 **Скриншоты для страницы GitHub** — `docs/screenshots` (светлый набор) и `docs/screenshots/dark` (тёмный, оттенок «Графит»). Тесты интерфейса сохраняют кадры в PNG, если задан `YAOCL_SCREENSHOTS`; `YAOCL_SCREENSHOTS_THEME=dark` делает их тёмными. `powershell -File scripts/screenshots.ps1 [-Theme dark]` снимает набор заново и раскладывает под именами из README. Кадры headless — строки заголовка окна на них нет, это ожидаемо.
 
-**Релиз и обновления.** Лаунчер обновляется из релизов GitHub (`Core/Updates`: `GitHubReleaseClient`, `UpdateChecker`; установка — `App/Services/UpdateService`): берётся самый новый опубликованный (не черновик, не prerelease) релиз с `target_commitish == main`, версия из тега, файл `YetAnotherOneCLauncher.exe` (Windows) или `YetAnotherOneCLauncher` (Linux), проверка SHA-256 по полю `digest`. Выпуск: поднять `<Version>` в `Directory.Build.props`, влить в `main`, поставить на коммит из `main` тег версии (`0.4.0` или `v0.4.0`) и отправить его — `.github/workflows/release.yml` прогонит тесты, соберёт оба файла с версией из тега и создаст релиз (`--target main`) с обоими файлами. Релиз можно запустить и вручную (`workflow_dispatch` с тегом).
+**Релиз и обновления.** Лаунчер обновляется из релизов GitHub (`Core/Updates`: `GitHubReleaseClient`, `UpdateChecker`; установка — `App/Services/UpdateService`): берётся самый новый опубликованный (не черновик, не prerelease) релиз с `target_commitish == main`, версия из тега, файл `YetAnotherOneCLauncher.exe` (Windows) или `YetAnotherOneCLauncher` (Linux), проверка SHA-256 по полю `digest`. Выпуск: поднять `<Version>` в `Directory.Build.props`, влить в `main`, поставить на коммит из `main` тег версии (`0.5.0` или `v0.5.0`) и отправить его — `.github/workflows/release.yml` прогонит тесты, соберёт оба файла с версией из тега и создаст релиз (`--target main`) с обоими файлами. Релиз можно запустить и вручную (`workflow_dispatch` с тегом).
 
 Предупреждения компилятора и анализаторов считаются ошибками (`TreatWarningsAsErrors`, `AnalysisLevel=latest-recommended`), стиль из `.editorconfig` проверяется при сборке.
-Тесты: 470 методов (Core — 273, App — 197), с учётом `InlineData` — около 650 случаев. Тесты окон и разметки — Avalonia.Headless со Skia; если задан `YAOCL_SCREENSHOTS`, кадры сохраняются в PNG.
+Тесты: 508 тестов Core и 341 тест App (xUnit; с учётом `InlineData` — больше). Тесты окон и разметки — Avalonia.Headless со Skia; если задан `YAOCL_SCREENSHOTS`, кадры сохраняются в PNG.
 CI (GitHub Actions, `.github/workflows/ci.yml`) собирает решение и запускает тесты на Windows и Linux; прогоны на `main` зелёные (последний — 30.10.2026). Релизы — `.github/workflows/release.yml` (см. «Релиз и обновления»).
 
 Лог приложения: `<каталог настроек>/logs/launcher-<дата>.log`, то есть `%APPDATA%\YetAnotherOneCLauncher\logs` в Windows и `~/.config/YetAnotherOneCLauncher/logs` в Linux. В отладочной сборке пишутся и сообщения уровня Debug.
@@ -108,10 +113,13 @@ src/
     Launching/   LaunchPlanner, LaunchRequest, OneCCommandLine, PlatformCommandLine, ParameterTemplate
     Search/      InfoBaseSearch, KeyboardLayout
     Cache/       CacheScanner, CacheReport, CacheCleaner, CacheModels
+    Debugging/   DebuggerProfileEditor: 1Cv8.pfl (debuggerType/debugServerType, dry-run, резервная копия)
     Settings/    LauncherSettings, SettingsStore (settings.json), LauncherUserData,
-                 AdminTools, EdtSettings, InfoBaseTags, UpdateSettings
+                 AdminTools, EdtSettings, InfoBaseTags, UpdateSettings, UiPresets
     Editing/     PersonalListEditor, PersonalListStore, InfoBaseDraft, InfoBaseCreation, EntryRef
-    Exchange/    InfoBaseListExchange (JSON), InfoBaseListFile, ListBackupStore (list-backups)
+    Exchange/    InfoBaseListExchange (JSON), InfoBaseListFile, ListBackupStore (list-backups),
+                 UiPresetExchange
+    Backup/      SettingsBackup (архив .yaocl-backup.zip с manifest.json и SHA-256)
     Edt/         EdtStart: проекты EDT Start, Java, строка запуска, привязки
     Formatting/  RelativeTime
     Updates/     GitHubReleaseClient, UpdateChecker, ReleaseVersion
@@ -131,10 +139,12 @@ src/
                    .ConnectionString, .Edt, .Tags), SettingsViewModel, LaunchParametersViewModel,
                    AdminToolsViewModel, CacheManagerViewModel, ClusterConsoleViewModel,
                    TagsEditorViewModel, TagPickerViewModel, NewTagViewModel, ImportListViewModel,
-                   RestoreListViewModel, GroupPickerViewModel, ParameterTemplatesViewModel и др.
+                   RestoreListViewModel, GroupPickerViewModel, ParameterTemplatesViewModel,
+                   BackupsViewModel, PresetCardViewModel и др.
     Services/      LaunchCoordinator, LaunchRequestChannel, UserSettingsService, StartupCatalog
                    (CatalogLoad), ListChangeWatcher, InstanceLock, HotKeys, ThemeShades, UiServices
-                   (диалоги, окна, буфер, тема), EdtProjects, AdminToolIconStore, UpdateService
+                   (диалоги, окна, буфер, тема), EdtProjects, AdminToolIconStore, UpdateService,
+                   DebuggerProfileService
     Controls/      HighlightTextBlock, RowStripe, TagChip, TagReordering, WindowTitleBar, ToolIcon,
                    AdminToolIconView, FitPanel, ToolbarConverters
     Окна:          MainWindow (+ Tray, ToolbarOverflow), InfoBaseEditorWindow, SettingsWindow,
@@ -204,6 +214,10 @@ docs/
 - **Имена баз уникальны во всех списках** (без учёта регистра и пробелов по краям): форма не даёт сохранить занятое имя, импорт такие базы пропускает; копия из общего списка получает «Имя (копия)», дубликат — «Имя_копия».
 - **Горячие клавиши** — `Ui.HotKeys` (хранятся только отличия от значений по умолчанию); без Ctrl/Alt разрешены F1–F24, Del — только командам списка; одно сочетание не может быть у двух команд.
 - **Тема** — одна тема Fluent с палитрами `ThemeShades` (4 светлых и 4 тёмных оттенка); смена применяется к открытым окнам без перезапуска.
+- **Оформление** — у светлых оттенков белые карточки/поля и более тёмные панели, у выделенной строки мягкий тинт и акцентная полоска слева; «Новая база» в рабочем месте без синего акцента. Тёмные поверхности не меняются, выделение — общий токен `RowSelectionBrush` для обеих тем.
+- **Пресеты интерфейса** — полный снимок настроек внешнего вида (`UiPresets`): встроенные «Классический» и «Рабочее место» плюс свои; обмен JSON (`UiPresetExchange`), импорт предлагает заменить пресет или добавить копию.
+- **Резервные копии** — ZIP `.yaocl-backup.zip` с `manifest.json` и SHA-256 файлов; настройки/пресеты/метки/горячие клавиши, личный список, средства администрирования и значки. Пароли ОС не включаются никогда; перед восстановлением создаётся страховая копия.
+- **Профиль отладки 1С** — меняется только строковое значение `debuggerType` (или `debugServerType`) в блоке `debug` профиля `1Cv8.pfl`; числовой `debugServerType` не трогается, пустой блок `debug` заполняется по образцу 8.3.27, непустой без типа — ошибка. Запись атомарная, с резервной копией и dry-run; на Linux возможность скрыта.
 - **Обновления** — только опубликованные релизы `main`; режим по умолчанию — «Только проверка», интервал — сутки; файл проверяется по размеру и SHA-256 и заменяет exe; если каталог недоступен для записи, лаунчер предлагает скачать вручную.
 - **Кэш шаблонов** — `templates-cache.json`; каталоги шаблонов просматриваются только по кнопке «Обновить» в фоне; пропавший шаблон не даёт создать базу.
 - **«Сколько прошло»** (`RelativeTime`) считается по календарю, обновляется раз в минуту и только когда окно не свёрнуто.

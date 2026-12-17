@@ -210,13 +210,14 @@ public class EdtProjectsTests
         MainWindowTests.Render();
         Assert.True(window.FindControl<Button>("OpenInEdtButton")!.IsEffectivelyVisible);
         Assert.True(window.FindControl<ScrollViewer>("EdtProjectPanel")!.IsEffectivelyVisible);
-        Assert.False(window.FindControl<Button>("LaunchEnterpriseButton")!.IsEffectivelyVisible);
+        Assert.False(window.FindControl<ScrollViewer>("BasePropertiesScroll")!.IsVisible);
         MainWindowTests.Snapshot(window, "48-edt-project-" + theme);
 
         vm.SelectedTreeItem = vm.TreeItems.OfType<FolderNodeViewModel>().First(f => f.IsRegularFolder).Children.OfType<BaseNodeViewModel>().First();
         vm.SetEdtProject(vm.SelectedInfoBase!, FakeEdt.Sample().Projects[0]);
         MainWindowTests.Render();
-        Assert.True(window.FindControl<Button>("BaseEdtButton")!.IsEffectivelyVisible);
+        Assert.Null(window.FindControl<Button>("BaseEdtButton"));
+        Assert.True(window.FindControl<ScrollViewer>("BasePropertiesScroll")!.IsVisible);
         Assert.True(window.FindControl<Button>("LaunchEnterpriseButton")!.IsEffectivelyVisible);
         MainWindowTests.Snapshot(window, "48-edt-base-link-" + theme);
         window.Close();
@@ -239,3 +240,4 @@ public class EdtProjectsTests
         }
     }
 }
+

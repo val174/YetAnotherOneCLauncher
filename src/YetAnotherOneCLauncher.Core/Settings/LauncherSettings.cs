@@ -75,13 +75,16 @@ public sealed record InfoBaseLaunchProfile
     /// <summary>Проект 1C:EDT базы: идентификатор проекта в EDT Start; <c>null</c> — не привязан.</summary>
     public string? EdtProjectId { get; init; }
 
+    /// <summary>Режим главной кнопки запуска для этой базы: предприятие или конфигуратор.</summary>
+    public LaunchMode? DefaultLaunchMode { get; init; }
+
     /// <summary>Рабочая область проекта — чтобы найти его, если в EDT Start проект пересоздали с другим идентификатором.</summary>
     public string? EdtWorkspace { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsEmpty =>
         string.IsNullOrWhiteSpace(Parameters) && string.IsNullOrWhiteSpace(UserName) && PasswordKey is null
-        && EdtProjectId is null && EdtWorkspace is null;
+        && DefaultLaunchMode is null && EdtProjectId is null && EdtWorkspace is null;
 }
 
 /// <summary>Параметры запуска папки: действуют на все базы в ней и во вложенных папках.</summary>
@@ -264,8 +267,14 @@ public sealed class UiSettings
     /// <summary>Панель команд слева показана (кнопка в левом верхнем углу; сверху панель видна всегда).</summary>
     public bool ShowSideToolbar { get; set; } = true;
 
+    /// <summary>Панель навигации слева свёрнута в полосу значков (глобальное состояние, не входит в пресет).</summary>
+    public bool NavigationCollapsed { get; set; }
+
+    /// <summary>Свёрнутые разделы панели навигации: ключ раздела → свёрнут. Пусто — все развёрнуты.</summary>
+    public Dictionary<string, bool> NavigationCollapsedSections { get; set; } = [];
+
     /// <summary>Строка меток под панелью инструментов (видна, если у баз есть метки).</summary>
-    public bool ShowTagBar { get; set; } = true;
+    public bool ShowTagBar { get; set; }
 
     /// <summary>Чередование цвета строк списка баз и его заметность.</summary>
     public RowStripes RowStripes { get; set; } = RowStripes.Moderate;
@@ -284,6 +293,14 @@ public sealed class UiSettings
     /// Колонки, которых здесь нет, — ширины по умолчанию.
     /// </summary>
     public Dictionary<string, double> ColumnWidths { get; set; } = [];
+
+    /// <summary>
+    /// Активный пресет интерфейса: <c>builtin:…</c>, <c>custom:…</c> или <c>custom</c> — вид изменён вручную.
+    /// </summary>
+    public string PresetId { get; set; } = UiPresetCatalog.CustomPresetId;
+
+    /// <summary>Свои пресеты интерфейса: имя, время, оформление. Встроенные живут в коде.</summary>
+    public List<UiPreset> CustomPresets { get; set; } = [];
 
     public const double DefaultDetailsWidth = 340;
 }
@@ -327,7 +344,19 @@ public sealed class CacheSettings
     public bool IncludeRoaming { get; set; }
 }
 
-/// <summary>Что сохранять в файл JSON вместе со списком баз.</summary>
+/// <summary>Настройки автоматических резервных копий.</summary>
+public sealed class BackupSettings
+{
+    /// <summary>Перед восстановлением автоматически сохранять текущие настройки, список и значки.</summary>
+    public bool BeforeRestore { get; set; } = true;
+
+    /// <summary>Раз в неделю создавать копию настроек, списка и значков.</summary>
+    public bool Weekly { get; set; }
+
+    /// <summary>Сколько последних копий хранить в папке «settings-backups».</summary>
+    public int Keep { get; set; } = 10;
+}
+
 public sealed class ListExchangeSettings
 {
     /// <summary>Параметры запуска баз и групп.</summary>
@@ -390,6 +419,9 @@ public sealed class LauncherSettings
     /// <summary>Сохранение списка баз в файл JSON.</summary>
     public ListExchangeSettings ListExchange { get; set; } = new();
 
+    /// <summary>Автоматические резервные копии настроек.</summary>
+    public BackupSettings Backups { get; set; } = new();
+
     /// <summary>Название инструмента, в который переносится прежний адрес «ПУСК».</summary>
     public const string PuskToolName = "Панель управления сервисами и компонентами";
 
@@ -416,3 +448,6 @@ public sealed class LauncherSettings
         return true;
     }
 }
+
+
+

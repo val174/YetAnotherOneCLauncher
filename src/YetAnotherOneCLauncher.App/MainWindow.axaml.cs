@@ -72,12 +72,17 @@ public partial class MainWindow : Window
         {
             list.KeyDown += OnListKeyDown;
             list.AddHandler(KeyDownEvent, OnListPreviewKeyDown, RoutingStrategies.Tunnel);
+            list.AddHandler(PointerPressedEvent, OnRowModifierPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
             list.DoubleTapped += OnListDoubleTapped;
             list.TextInput += OnListTextInput;
         }
 
         // Перетаскивание в дереве: папки и базы личного списка — в папку или перед базой; базу — в «Избранное».
         TagReordering.Attach<TagFilterViewModel>(TagFilterList, true, (source, target, after) =>
+        {
+            if (DataContext is MainWindowViewModel vm) vm.MoveTag(source.Name, target.Name, after);
+        });
+        TagReordering.Attach<TagFilterViewModel>(NavTagsList, false, (source, target, after) =>
         {
             if (DataContext is MainWindowViewModel vm) vm.MoveTag(source.Name, target.Name, after);
         });
@@ -168,7 +173,7 @@ public partial class MainWindow : Window
         InitToolbarOverflow();
         viewModel.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainWindowViewModel.IsToolbarLeft))
+            if (e.PropertyName is nameof(MainWindowViewModel.IsToolbarLeft) or nameof(MainWindowViewModel.IsNavigationExpanded) or nameof(MainWindowViewModel.IsToolbarEffectiveLeft))
             {
                 ApplyToolbarPlacement(viewModel);
             }
@@ -304,7 +309,7 @@ public partial class MainWindow : Window
     private void MarkHeaderInteractive()
     {
         WindowTitleBar.MarkTitleBar(HeaderBand);
-        foreach (var control in new Control[] { SideToolbarToggle, TopToolbarHost, SideToolbarHost, ThemeButton, MenuButton, SearchBox })
+        foreach (var control in new Control[] { SideToolbarToggle, TopToolbarHost, SideToolbarHost, WorkspaceAddButton, ThemeButton, MenuButton, SearchBox })
         {
             WindowTitleBar.MarkInteractive(control);
         }
@@ -316,20 +321,22 @@ public partial class MainWindow : Window
     /// </summary>
     private void ApplyToolbarPlacement(MainWindowViewModel vm)
     {
-        if (vm.IsToolbarLeft && ToolbarFrame.Parent != SideToolbarHost)
+        if (vm.IsToolbarEffectiveLeft && ToolbarFrame.Parent != SideToolbarContent)
         {
             TopToolbarHost.Child = null;
-            SideToolbarHost.Child = ToolbarFrame;
+            SideToolbarContent.Child = ToolbarFrame;
         }
-        else if (!vm.IsToolbarLeft && ToolbarFrame.Parent != TopToolbarHost)
+        else if (vm.IsToolbarTop && ToolbarFrame.Parent != TopToolbarHost)
         {
-            SideToolbarHost.Child = null;
+            SideToolbarContent.Child = null;
             TopToolbarHost.Child = ToolbarFrame;
         }
 
         ((MenuFlyout)ToolbarOverflowButton.Flyout!).Placement =
-            vm.IsToolbarLeft ? PlacementMode.RightEdgeAlignedBottom : PlacementMode.BottomEdgeAlignedLeft;
+            vm.IsToolbarEffectiveLeft ? PlacementMode.RightEdgeAlignedBottom : PlacementMode.BottomEdgeAlignedLeft;
 
+        // При левой панели (в том числе скрытой или развёрнутой в «Рабочем месте») поиск по центру;
+        // при верхней панели — справа, перед меню.
         SearchHost.ColumnDefinitions[2].Width = vm.IsToolbarLeft ? GridLength.Star : new GridLength(0);
         FitSearchBox();
     }
@@ -365,7 +372,8 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Ширина поиска: сверху — как у правой панели (поле над ней), слева — <see cref="CenteredSearchWidth"/>. В узком окне
-    /// поле сужается (но не уже <see cref="MinSearchWidth"/>): по бокам остаётся место, за которое перетаскивают окно.
+    /// поле сужается, а при нехватке места сдвигается от центра к свободному промежутку между кнопками, не наезжая на них.
+    /// При левой панели в широком окне поле центрируется по окну. По бокам остаётся место, за которое перетаскивают окно.
     /// </summary>
     private void FitSearchBox(double? detailsWidth = null)
     {
@@ -374,12 +382,52 @@ public partial class MainWindow : Window
             return;
         }
 
-        var target = vm.IsToolbarLeft
-            ? CenteredSearchWidth
-            : (detailsWidth ?? vm.DetailsWidth) - DetailsBorder.Padding.Left;
-        var available = SearchHost.Bounds.Width - (vm.IsToolbarLeft ? 2 * MinDragWidth : MinDragWidth);
+        if (vm.IsToolbarLeft && HeaderPanel.Bounds.Width > 0)
+        {
+            var leftWidth = OccupiedWidth(SideToolbarToggle) + OccupiedWidth(TopToolbarHost);
+            var rightWidth = OccupiedWidth(CaptionSpacer) + OccupiedWidth(MenuButton)
+                + OccupiedWidth(ThemeButton) + OccupiedWidth(WorkspaceAddButton);
+            const double baseGap = 8;
+            var freeWidth = HeaderPanel.Bounds.Width - leftWidth - rightWidth - 2 * baseGap;
+            var width = freeWidth <= 0
+                ? 0
+                : freeWidth - 2 * MinDragWidth >= MinSearchWidth
+                    ? Math.Min(CenteredSearchWidth, freeWidth - 2 * MinDragWidth)
+                    : Math.Min(CenteredSearchWidth, freeWidth);
+            width = Math.Max(0, width);
+
+            var leftLimit = leftWidth + baseGap;
+            var rightLimit = HeaderPanel.Bounds.Width - rightWidth - baseGap;
+            var headerOffset = HeaderPanel.TranslatePoint(default, this)?.X ?? 0;
+            var windowCenter = Bounds.Width / 2 - headerOffset;
+            var desiredCenter = width > 0 && rightLimit - leftLimit >= width
+                ? Math.Clamp(windowCenter, leftLimit + width / 2, rightLimit - width / 2)
+                : (leftLimit + rightLimit) / 2;
+            var hostLeft = desiredCenter - width / 2;
+            var leftMargin = Math.Max(baseGap, hostLeft - leftWidth);
+            var rightMargin = Math.Max(baseGap, HeaderPanel.Bounds.Width - rightWidth - (hostLeft + width));
+            if (Math.Abs(SearchHost.Margin.Left - leftMargin) > 0.01
+                || Math.Abs(SearchHost.Margin.Right - rightMargin) > 0.01)
+            {
+                SearchHost.Margin = new Thickness(leftMargin, 0, rightMargin, 0);
+            }
+
+            SearchBox.Width = width;
+            return;
+        }
+
+        if (Math.Abs(SearchHost.Margin.Left - 8) > 0.01 || Math.Abs(SearchHost.Margin.Right - 8) > 0.01)
+        {
+            SearchHost.Margin = new Thickness(8, 0);
+        }
+
+        var target = (detailsWidth ?? vm.DetailsWidth) - DetailsBorder.Padding.Left;
+        var available = SearchHost.Bounds.Width - MinDragWidth;
         SearchBox.Width = available > 0 ? Math.Max(Math.Min(target, available), Math.Min(MinSearchWidth, available)) : target;
     }
+
+    private static double OccupiedWidth(Control control) =>
+        control.IsVisible ? control.Bounds.Width + control.Margin.Left + control.Margin.Right : 0;
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
 
@@ -394,6 +442,13 @@ public partial class MainWindow : Window
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && vm.HasSearch)
         {
             ClearSearch(vm);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && vm.IsSelectionMode)
+        {
+            vm.ToggleSelectionModeCommand.Execute(null);
             e.Handled = true;
             return;
         }
@@ -530,11 +585,79 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnPlatformCellPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not Control control || DataContext is not MainWindowViewModel viewModel
+            || !e.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        if (control.DataContext switch
+            {
+                BaseNodeViewModel node => node.Base,
+                BaseListItemViewModel item => item.Base,
+                _ => null,
+            } is not { IsPlatformMissing: true } target)
+        {
+            return;
+        }
+
+        if (viewModel.ChoosePlatformVersionCommand.CanExecute(target))
+        {
+            viewModel.ChoosePlatformVersionCommand.Execute(target);
+        }
+
+        e.Handled = true;
+    }
+
     private void OnTreePointerPressed(object? sender, PointerPressedEventArgs e)
     {
         _dragStart = e.GetCurrentPoint(CatalogTree).Properties.IsLeftButtonPressed && NodeFrom(e.Source) is { } node && CanDrag(node)
             ? e
             : null;
+    }
+
+    /// <summary>Ctrl+щелчок по строке включает режим выбора и переключает флажок; Shift+щелчок отмечает диапазон.</summary>
+    private void OnRowModifierPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (ViewModel is not { } vm || sender is not Control control
+            || (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Shift)) == 0
+            || !e.GetCurrentPoint(control).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        if (e.Source is Visual source
+            && (source.FindAncestorOfType<CheckBox>(includeSelf: true) is not null
+                || source.FindAncestorOfType<Button>(includeSelf: true) is not null))
+        {
+            return;
+        }
+
+        var data = (e.Source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.DataContext
+                   ?? (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext;
+        var target = data switch
+        {
+            BaseNodeViewModel node => node.Base,
+            BaseListItemViewModel item => item.Base,
+            _ => null,
+        };
+        if (target is null)
+        {
+            return;
+        }
+
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            vm.SelectMultiSelectionRange(target);
+        }
+        else
+        {
+            vm.ToggleMultiSelection(target);
+        }
+
+        e.Handled = true;
     }
 
     private async void OnTreePointerMoved(object? sender, PointerEventArgs e)

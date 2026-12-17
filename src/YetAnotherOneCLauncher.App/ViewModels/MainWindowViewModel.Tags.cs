@@ -102,7 +102,6 @@ public sealed partial class MainWindowViewModel
             _tagFilter.Add(tag.Name);
         }
 
-        tag.IsSelected = _tagFilter.Contains(tag.Name);
         OnTagFilterChanged();
     }
 
@@ -121,6 +120,7 @@ public sealed partial class MainWindowViewModel
     private void OnTagFilterChanged()
     {
         var key = CurrentSelectionKey();
+        RefreshVisibleTagFilters();
         OnPropertyChanged(nameof(HasTagFilter));
         OnPropertyChanged(nameof(ShowTree));
         OnPropertyChanged(nameof(ShowList));
@@ -135,19 +135,10 @@ public sealed partial class MainWindowViewModel
     /// <summary>Строка отбора — заново по меткам баз; выбранные метки, которых больше нет, из отбора выпадают.</summary>
     private void RefreshTagFilters()
     {
-        var counts = new Dictionary<string, int>(TagNames.Comparer);
-        foreach (var name in _bases.SelectMany(b => b.AssignedTags))
-        {
-            counts[name] = counts.GetValueOrDefault(name) + 1;
-        }
-
         var hadFilter = HasTagFilter;
+        var counts = CountTags(_bases);
         _tagFilter.IntersectWith(counts.Keys);
-        TagFilters.Clear();
-        foreach (var tag in _settings.UserData.TagCatalog().Where(t => counts.ContainsKey(t.Name)))
-        {
-            TagFilters.Add(new TagFilterViewModel(tag, counts[tag.Name]) { IsSelected = _tagFilter.Contains(tag.Name) });
-        }
+        RebuildTagFilters(counts);
 
         OnPropertyChanged(nameof(HasTags));
         OnPropertyChanged(nameof(IsTagBarVisible));
@@ -160,6 +151,55 @@ public sealed partial class MainWindowViewModel
         }
     }
 
+    private void RefreshVisibleTagFilters() => RebuildTagFilters(CountTags(_bases));
+
+    private static Dictionary<string, int> CountTags(IEnumerable<InfoBaseViewModel> bases)
+    {
+        var counts = new Dictionary<string, int>(TagNames.Comparer);
+        foreach (var name in bases.SelectMany(b => b.AssignedTags))
+        {
+            counts[name] = counts.GetValueOrDefault(name) + 1;
+        }
+
+        return counts;
+    }
+
+    private void RebuildTagFilters(Dictionary<string, int> counts)
+    {
+        List<InfoBaseViewModel>? matchingBases = null;
+        HashSet<string>? compatible = null;
+        if (_tagFilter.Count > 0)
+        {
+            matchingBases = [.. _bases.Where(b =>
+                _tagFilter.All(selected => b.AssignedTags.Any(tag => TagNames.Same(tag, selected))))];
+            compatible = new HashSet<string>(_tagFilter, TagNames.Comparer);
+            foreach (var infoBase in matchingBases)
+            {
+                foreach (var name in infoBase.AssignedTags)
+                {
+                    if (counts.ContainsKey(name))
+                    {
+                        compatible.Add(name);
+                    }
+                }
+            }
+        }
+
+        TagFilters.Clear();
+        foreach (var tag in _settings.UserData.TagCatalog().Where(t => counts.ContainsKey(t.Name)))
+        {
+            if (compatible is not null && !compatible.Contains(tag.Name))
+            {
+                continue;
+            }
+
+            var count = matchingBases is null
+                ? counts[tag.Name]
+                : matchingBases.Count(b => b.AssignedTags.Any(name => TagNames.Same(name, tag.Name)));
+            TagFilters.Add(new TagFilterViewModel(tag, count) { IsSelected = _tagFilter.Contains(tag.Name) });
+        }
+    }
+
     /// <summary>Подходит ли база под отбор по меткам и под слова «#метка» из поиска.</summary>
     private bool MatchesTags(InfoBaseViewModel infoBase, IReadOnlyCollection<string> prefixes) =>
         TagNames.Matches(infoBase.AssignedTags, _tagFilter, prefixes);
@@ -167,6 +207,12 @@ public sealed partial class MainWindowViewModel
     /// <summary>Выделенная база или все базы выделенной папки (с вложенными).</summary>
     private List<InfoBaseViewModel> TagTargets()
     {
+        var checkedTargets = _bases.Where(b => b.IsMultiSelected).ToList();
+        if (checkedTargets.Count > 0)
+        {
+            return checkedTargets;
+        }
+
         if (SelectedInfoBase is { } infoBase)
         {
             return [infoBase];
@@ -338,6 +384,7 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(EmptyListText));
         RebuildList();
         Reselect(key);
+        NotifyMultiSelectionChanged();
     }
 
     /// <summary>Метки исходной базы — её копии (дублирование).</summary>

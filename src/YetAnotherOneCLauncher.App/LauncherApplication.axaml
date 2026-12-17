@@ -94,25 +94,28 @@
           <!-- Запуск «1С: Предприятие» в строках списка баз — тёмно-зелёный. -->
           <SolidColorBrush x:Key="IconRowEnterpriseBrush" Color="#2E7D32" />
           <!-- Фон плоской кнопки при наведении и нажатии, дорожка и плашка тумблера режимов. -->
-          <SolidColorBrush x:Key="FlatButtonHoverBrush" Color="#0F000000" />
-          <SolidColorBrush x:Key="FlatButtonPressedBrush" Color="#1C000000" />
+          <SolidColorBrush x:Key="FlatButtonHoverBrush" Color="#18000000" />
+          <SolidColorBrush x:Key="FlatButtonPressedBrush" Color="#26000000" />
           <SolidColorBrush x:Key="FlatSwitchTrackBrush" Color="#14000000" />
           <SolidColorBrush x:Key="FlatSwitchThumbBrush" Color="#FFFFFF" />
           <SolidColorBrush x:Key="FlatSwitchThumbBorderBrush" Color="#26000000" />
           <!-- Кнопки с надписью — лёгкая заливка без рамки; отмеченная (переключатель) — тоном акцента. -->
-          <SolidColorBrush x:Key="FlatButtonFillBrush" Color="#0F000000" />
-          <SolidColorBrush x:Key="FlatButtonFillHoverBrush" Color="#1A000000" />
-          <SolidColorBrush x:Key="FlatButtonFillPressedBrush" Color="#24000000" />
+          <SolidColorBrush x:Key="FlatButtonFillBrush" Color="#16000000" />
+          <SolidColorBrush x:Key="FlatButtonFillHoverBrush" Color="#22000000" />
+          <SolidColorBrush x:Key="FlatButtonFillPressedBrush" Color="#2E000000" />
           <SolidColorBrush x:Key="FlatButtonCheckedBrush" Color="#33378ADD" />
           <!-- Фон строки заголовков колонок списка баз. -->
-          <SolidColorBrush x:Key="ListHeaderBrush" Color="#0D000000" />
+          <SolidColorBrush x:Key="ListHeaderBrush" Color="#18000000" />
           <!-- Подложка и рамка панели команд главного окна (задача #31). -->
-          <SolidColorBrush x:Key="ToolbarBandBrush" Color="#0E000000" />
-          <SolidColorBrush x:Key="ToolbarBandBorderBrush" Color="#2B000000" />
+          <SolidColorBrush x:Key="ToolbarBandBrush" Color="#18000000" />
+          <SolidColorBrush x:Key="ToolbarBandBorderBrush" Color="#3D000000" />
           <!-- Чередование цвета строк списка баз: едва заметно, умеренно, заметно. -->
-          <SolidColorBrush x:Key="RowStripeSubtleBrush" Color="#06000000" />
-          <SolidColorBrush x:Key="RowStripeModerateBrush" Color="#0B000000" />
-          <SolidColorBrush x:Key="RowStripeStrongBrush" Color="#12000000" />
+          <SolidColorBrush x:Key="RowStripeSubtleBrush" Color="#0C000000" />
+          <SolidColorBrush x:Key="RowStripeModerateBrush" Color="#15000000" />
+          <SolidColorBrush x:Key="RowStripeStrongBrush" Color="#20000000" />
+          <SolidColorBrush x:Key="DetailsPanelBrush" Color="#08000000" />
+          <SolidColorBrush x:Key="PanelBorderBrush" Color="#33000000" />
+          <SolidColorBrush x:Key="RowSelectionBrush" Color="#332B7FD0" />
           <!-- Метки баз: плашка, текст и рамка выбранной метки (палитра docs, 50/800; в тёмной теме — 800/100). -->
           <SolidColorBrush x:Key="TagGrayBackgroundBrush" Color="#F1EFE8" />
           <SolidColorBrush x:Key="TagGrayForegroundBrush" Color="#444441" />
@@ -160,6 +163,9 @@
           <SolidColorBrush x:Key="RowStripeSubtleBrush" Color="#0BFFFFFF" />
           <SolidColorBrush x:Key="RowStripeModerateBrush" Color="#13FFFFFF" />
           <SolidColorBrush x:Key="RowStripeStrongBrush" Color="#1CFFFFFF" />
+          <SolidColorBrush x:Key="DetailsPanelBrush" Color="#00000000" />
+          <SolidColorBrush x:Key="PanelBorderBrush" Color="#30FFFFFF" />
+          <SolidColorBrush x:Key="RowSelectionBrush" Color="#4D2B7FD0" />
           <SolidColorBrush x:Key="TagGrayBackgroundBrush" Color="#444441" />
           <SolidColorBrush x:Key="TagGrayForegroundBrush" Color="#D3D1C7" />
           <SolidColorBrush x:Key="TagRedBackgroundBrush" Color="#712B13" />

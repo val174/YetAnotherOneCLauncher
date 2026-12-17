@@ -5,6 +5,7 @@ using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -36,17 +37,35 @@ public class MainWindowTests
         Assert.NotNull(window.Icon); // значок приложения из стиля окон
         Assert.True(window.FindControl<TextBox>("SearchBox")!.IsFocused);
 
-        // Кнопки запуска видны и без выделенной базы — просто недоступны.
-        Assert.True(window.FindControl<StackPanel>("LaunchButtons")!.IsEffectivelyVisible);
-        Assert.False(window.FindControl<Button>("LaunchEnterpriseButton")!.IsEffectivelyEnabled);
+        // Без выделенной базы панель свойств пустая, но «Стартер 1С» доступен.
+        Assert.False(window.FindControl<ScrollViewer>("BasePropertiesScroll")!.IsVisible);
+        Assert.True(window.FindControl<Button>("EmptyStarterButton")!.IsEffectivelyVisible);
         Assert.False(window.FindControl<Button>("EditButton")!.IsEffectivelyEnabled); // «Изменить» — для выделенной записи
-        // «Стартер 1С» — только справа, под «Конфигуратором», и доступен без выделенной базы.
-        var launchButtons = window.FindControl<StackPanel>("LaunchButtons")!;
-        var starter = window.FindControl<Button>("LaunchStarterButton")!;
-        Assert.Same(launchButtons.Children[^1], starter);
-        Assert.True(starter.IsEffectivelyEnabled);
-        Assert.Equal(launchButtons.Bounds.Width, starter.Bounds.Width, tolerance: 0.5);
         Snapshot(window, "01-tree");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Launch_error_shows_card_in_top_right_without_success_action()
+    {
+        using var fixture = new ViewModelFixture("""
+            [Веб]
+            Connect=ws="https://web.example/retail";
+            App=WebClient
+            [Файловая в веб-клиенте]
+            Connect=File="C:\B";
+            App=WebClient
+            """);
+        var window = await OpenAsync(fixture);
+        await fixture.ViewModel.LaunchEnterpriseCommand.ExecuteAsync(fixture.Base("Файловая в веб-клиенте"));
+        Render();
+
+        var toast = window.FindControl<Border>("ErrorToast")!;
+        Assert.True(toast.IsVisible);
+        Assert.Equal(HorizontalAlignment.Right, toast.HorizontalAlignment);
+        Assert.Equal(VerticalAlignment.Top, toast.VerticalAlignment);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), b => b.Content?.ToString() == "Открыть окно");
+        Snapshot(window, "60-launch-error");
         window.Close();
     }
 
@@ -143,13 +162,31 @@ public class MainWindowTests
         fixture.ViewModel.SelectedTreeItem = fixture.ViewModel.TreeItems.OfType<ViewModels.BaseNodeViewModel>().Single(n => n.Name == "Копия бухгалтерии");
         Render();
 
-        var grid = window.FindControl<Grid>("PropertiesGrid")!;
-        var labels = grid.Children.OfType<TextBlock>().Where(t => t.Classes.Contains("label")).OrderBy(Grid.GetRow).Select(t => t.Text);
-        Assert.Equal(
-            ["Тип", "Клиент", "Платформа", "Параметры", "Пользователь", "Подключение", "Источник", "Группа", "Проект 1C:EDT", "Кэш", "Доступность", "Последний запуск", "Запусков"],
-            labels);
-        var separators = grid.Children.OfType<Border>().Where(b => b.Classes.Contains("propertiesSeparator")).Select(Grid.GetRow);
-        Assert.Equal([6, 10], separators); // после «Подключения» и после «Группы» с «Проектом 1C:EDT»
+        Assert.True(fixture.ViewModel.IsLaunchPropertiesExpanded);
+        Assert.True(fixture.ViewModel.IsConnectionPropertiesExpanded);
+        Assert.False(fixture.ViewModel.IsStatePropertiesExpanded);
+        Assert.NotNull(window.FindControl<Button>("LaunchPropertiesHeader"));
+        Assert.NotNull(window.FindControl<Button>("ConnectionPropertiesHeader"));
+        Assert.NotNull(window.FindControl<Button>("StatePropertiesHeader"));
+        var editInspector = window.FindControl<Button>("EditInspectorButton")!;
+        Assert.True(editInspector.IsEffectivelyEnabled);
+        Assert.Same(fixture.ViewModel.EditCommand, editInspector.Command);
+        var fallbackButton = window.FindControl<Button>("LaunchFallbackButton")!;
+        Assert.True(fallbackButton.IsEffectivelyVisible);
+        Assert.Contains("8.3.27", fallbackButton.Content?.ToString(), StringComparison.Ordinal);
+        var launchButtons = window.FindControl<StackPanel>("LaunchButtons")!;
+        var tagsGrid = window.FindControl<Grid>("TagsGrid")!;
+        Assert.True(launchButtons.TranslatePoint(default, window)!.Value.Y < tagsGrid.TranslatePoint(default, window)!.Value.Y);
+        var labels = window.FindControl<Grid>("LaunchPropertiesGrid")!.Children.OfType<TextBlock>()
+            .Where(t => t.Classes.Contains("label")).OrderBy(Grid.GetRow).Select(t => t.Text);
+        Assert.Equal(["Тип", "Клиент", "Платформа", "Параметры", "Пользователь"], labels);
+        labels = window.FindControl<Grid>("ConnectionPropertiesGrid")!.Children.OfType<TextBlock>()
+            .Where(t => t.Classes.Contains("label") && t.IsVisible).OrderBy(Grid.GetRow).Select(t => t.Text);
+        Assert.Equal(["Строка", "Источник", "Группа", "Проект 1C:EDT"], labels);
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.StartsWith("кэш", StringComparison.Ordinal) == true);
+        fixture.ViewModel.TogglePropertiesGroupCommand.Execute("state");
+        Render();
+        Assert.True(fixture.ViewModel.IsStatePropertiesExpanded);
 
         // Звезда на кнопке: контур — не в избранном, закрашенная — в избранном.
         var favorite = window.FindControl<Button>("FavoriteButton")!;
@@ -273,20 +310,27 @@ public class MainWindowTests
 
         vm.SearchText = "а";
         vm.SelectedListItem = null;
+        vm.ToggleSelectionModeCommand.Execute(null);
         Render();
         var list = window.FindControl<ListBox>("CatalogList")!;
         Grid[] Rows() => [.. list.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("baseRow"))];
+        CheckBox Box(Grid row) => row.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Classes.Contains("rowCheck"));
         Button Menu(Grid row) => row.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("rowLaunchMenu"));
         StackPanel Buttons(Grid row) => row.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Classes.Contains("rowLaunch"));
         double NameX(Grid row) => row.GetVisualDescendants().OfType<HighlightTextBlock>().Single().TranslatePoint(default, row)!.Value.X;
 
-        // Во всех строках одна кнопка ▶ слева от имени — и без выделения; три кнопки справа не показываются.
+        // Во всех строках флажок первый, затем ▶ слева от имени — и без выделения; три кнопки справа не показываются.
         Assert.True(Rows().Length >= 3);
         Assert.All(Rows(), r =>
         {
+            var box = Box(r);
+            var boxX = box.TranslatePoint(default, r)!.Value.X;
+            var menuX = Menu(r).TranslatePoint(default, r)!.Value.X;
+            Assert.True(box.IsEffectivelyVisible);
+            Assert.True(boxX < 1);
+            Assert.True(boxX + box.Bounds.Width <= menuX + 0.5);
             Assert.True(Menu(r).IsEffectivelyVisible);
-            Assert.True(Menu(r).TranslatePoint(default, r)!.Value.X < 1);
-            Assert.True(NameX(r) >= Menu(r).Bounds.Right, $"{NameX(r)} {Menu(r).Bounds}");
+            Assert.True(NameX(r) >= menuX + Menu(r).Bounds.Width);
             Assert.False(Buttons(r).IsVisible);
         });
         Assert.Single(Rows().Select(NameX).Distinct()); // имена — на одной линии
@@ -312,13 +356,18 @@ public class MainWindowTests
         await WaitAsync(() => fixture.Processes.Started.Count == 1);
         Assert.Equal("DESIGNER", fixture.Processes.Started[0].Arguments[0]);
 
-        // То же в дереве: ▶ — в начале строки базы.
+        // То же в дереве: флажок первый, затем ▶ в начале строки базы.
         vm.SearchText = string.Empty;
         Render();
         var tree = window.FindControl<TreeView>("CatalogTree")!;
         var treeRow = tree.GetVisualDescendants().OfType<Grid>().First(g => g.Classes.Contains("baseRow") && g.IsEffectivelyVisible);
+        var treeBox = Box(treeRow);
+        var treeBoxX = treeBox.TranslatePoint(default, treeRow)!.Value.X;
+        var treeMenuX = Menu(treeRow).TranslatePoint(default, treeRow)!.Value.X;
+        Assert.True(treeBox.IsEffectivelyVisible);
+        Assert.True(treeBoxX < 1);
+        Assert.True(treeBoxX + treeBox.Bounds.Width <= treeMenuX + 0.5);
         Assert.True(Menu(treeRow).IsEffectivelyVisible);
-        Assert.True(Menu(treeRow).TranslatePoint(default, treeRow)!.Value.X < 1);
 
         // Обратно — справа: ▶ нет.
         vm.RowLaunchPlacementIndex = 0;
@@ -446,8 +495,9 @@ public class MainWindowTests
 
         vm.ShowSideLaunchButtons = true;
         Render();
-        Assert.True(window.FindControl<Border>("DetailsBorder")!.IsVisible);
-        Assert.Equal(vm.DetailsWidth, window.FindControl<Grid>("BodyGrid")!.ColumnDefinitions[2].ActualWidth, tolerance: 1);
+        // Кнопки запуска теперь внутри свойств: без свойств колонка не возвращается.
+        Assert.False(window.FindControl<Border>("DetailsBorder")!.IsVisible);
+        Assert.Equal(0, window.FindControl<Grid>("BodyGrid")!.ColumnDefinitions[2].ActualWidth);
         window.Close();
     }
 
@@ -465,12 +515,40 @@ public class MainWindowTests
 
         Assert.False(fixture.ViewModel.ShowDetails);
         Assert.False(fixture.Settings.Settings.Ui.ShowDetails); // запоминается
-        Assert.True(window.FindControl<StackPanel>("LaunchButtons")!.IsEffectivelyVisible); // кнопки запуска — всегда
+        Assert.False(window.FindControl<Border>("DetailsBorder")!.IsVisible);
+        Assert.False(window.FindControl<ScrollViewer>("BasePropertiesScroll")!.IsVisible);
         Snapshot(window, "09-details-off");
 
         toggle.IsChecked = true;
         Render();
         Assert.True(fixture.ViewModel.ShowDetails);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Platform_cell_click_opens_version_choice()
+    {
+        using var fixture = new ViewModelFixture();
+        var window = await OpenAsync(fixture);
+        var vm = fixture.ViewModel;
+        vm.SetListViewCommand.Execute(null);
+        Render();
+
+        var node = vm.TreeItems.OfType<BaseNodeViewModel>().Single(n => n.Name == "Копия бухгалтерии");
+        var platform = window.GetVisualDescendants().OfType<TextBlock>()
+            .First(t => t.Classes.Contains("platform") && t.DataContext is BaseListItemViewModel item
+                && item.Base.Name == "Копия бухгалтерии" && t.IsEffectivelyVisible);
+        fixture.Dialogs.ChoiceAnswer = 2; // 8.3.27.2130 после «Как в списке баз»
+
+        var point = platform.TranslatePoint(new Point(platform.Bounds.Width / 2, platform.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        await Task.Yield();
+        Render();
+
+        Assert.Single(fixture.Dialogs.Choices);
+        Assert.Equal("8.3.27.2130", node.Base.PlatformVersionOverride);
+        Assert.False(node.Base.IsPlatformMissing);
         window.Close();
     }
 
@@ -488,11 +566,11 @@ public class MainWindowTests
         Assert.True(copy.IsEffectivelyVisible);
         Assert.True(open.IsEffectivelyVisible);
         // Значки кнопок запуска — цвета надписи: на синей «1С: Предприятие» — белые, не серые по умолчанию.
-        foreach (var name in new[] { "LaunchEnterpriseButton", "LaunchDesignerButton" })
+        foreach (var name in new[] { "LaunchEnterpriseButton" })
         {
             var button = window.FindControl<Button>(name)!;
             var icon = button.GetVisualDescendants().OfType<ToolIcon>().Single();
-            var caption = button.GetVisualDescendants().OfType<TextBlock>().Single();
+            var caption = button.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Запустить");
             Assert.NotNull(icon.Foreground);
             Assert.Equal((icon.Foreground as Avalonia.Media.ISolidColorBrush)?.Color, (caption.Foreground as Avalonia.Media.ISolidColorBrush)?.Color);
         }
@@ -518,28 +596,62 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
-    public async Task Choice_dialog_returns_clicked_option_or_null_on_cancel()
+    public async Task Choice_dialog_returns_selected_option_or_null_on_cancel()
     {
         var owner = new Window();
         owner.Show();
-        async Task<int?> Choose(string button)
+        async Task<int?> Choose(int index, bool cancel = false)
         {
             var task = MessageDialog.ChooseAsync(owner, "Стартер 1С", "Какой запустить?", ["Program Files", "Program Files (x86)"]);
             Render();
             var dialog = owner.OwnedWindows.OfType<MessageDialog>().Single();
+            var list = dialog.GetLogicalDescendants().OfType<ListBox>().Single();
+            Assert.Equal(["Program Files", "Program Files (x86)"], list.ItemsSource!.Cast<string>());
             var buttons = dialog.GetLogicalDescendants().OfType<Button>().ToList();
-            Assert.Equal(["Program Files", "Program Files (x86)", "Отмена"], buttons.Select(b => (string)b.Content!));
-            buttons.Single(b => (string)b.Content! == button).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(["Выбрать", "Отмена"], buttons.Select(b => (string)b.Content!));
+            if (cancel)
+            {
+                buttons.Single(b => (string)b.Content! == "Отмена").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            }
+            else
+            {
+                list.SelectedIndex = index;
+                buttons.Single(b => (string)b.Content! == "Выбрать").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            }
             Render();
             return await task;
         }
 
-        Assert.Equal(1, await Choose("Program Files (x86)"));
-        Assert.Equal(0, await Choose("Program Files"));
-        Assert.Null(await Choose("Отмена"));
+        Assert.Equal(1, await Choose(1));
+        Assert.Equal(0, await Choose(0));
+        Assert.Null(await Choose(0, cancel: true));
         owner.Close();
     }
 
+    [AvaloniaFact]
+    public async Task Choice_dialog_shows_many_options_in_scrollable_list()
+    {
+        var owner = new Window();
+        owner.Show();
+        var options = Enumerable.Range(0, 20).Select(i => $"8.3.{i}.{1000 + i}").ToList();
+        var task = MessageDialog.ChooseAsync(owner, "Выбор версии платформы", "Версия платформы для «db_retail»:", options);
+        Render();
+        var dialog = owner.OwnedWindows.OfType<MessageDialog>().Single();
+        var list = dialog.GetLogicalDescendants().OfType<ListBox>().Single();
+
+        Assert.Equal(options.Count, list.ItemCount);
+        Assert.True(list.Bounds.Height <= 280.5);
+        Assert.True(list.Bounds.Height > 100);
+        Assert.True(list.Bounds.Height < dialog.Bounds.Height);
+        MainWindowTests.Snapshot(dialog, "61-platform-choice-list");
+        list.SelectedIndex = options.Count - 1;
+        dialog.GetLogicalDescendants().OfType<Button>().Single(b => (string)b.Content! == "Выбрать")
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Render();
+
+        Assert.Equal(options.Count - 1, await task);
+        owner.Close();
+    }
     [AvaloniaFact]
     public async Task List_columns_are_resized_by_dragging_header_border()
     {
@@ -611,6 +723,9 @@ public class MainWindowTests
         Assert.True(RightEdge(theme) < LeftEdge(menu)); // тема — слева от меню ≡
         Assert.Equal(360 - 12, search.Bounds.Width, tolerance: 1.5); // ширины содержимого панели подробностей
 
+        fixture.ViewModel.SelectedTreeItem = fixture.ViewModel.TreeItems.OfType<ViewModels.FolderNodeViewModel>()
+            .SelectMany(f => f.Children).OfType<ViewModels.BaseNodeViewModel>().First();
+        Render();
         var launch = window.FindControl<Button>("LaunchEnterpriseButton")!;
         var launchWidth = launch.Bounds.Width;
 
@@ -623,7 +738,7 @@ public class MainWindowTests
         Render();
 
         Assert.Equal(460, fixture.ViewModel.DetailsWidth, tolerance: 1);
-        Assert.Equal(launchWidth, launch.Bounds.Width, tolerance: 0.5); // кнопки запуска не растут вместе с панелью
+        Assert.True(launch.Bounds.Width > launchWidth); // кнопка запуска тянется по ширине панели, как в превью
         Assert.Equal(460, fixture.Settings.Settings.Ui.DetailsWidth, tolerance: 1);
         Assert.Equal(LeftEdge(theme) - 8, RightEdge(search), tolerance: 1.5); // поиск — перед кнопкой темы
         Snapshot(window, "11-details-wide");
@@ -634,8 +749,9 @@ public class MainWindowTests
         fixture.ViewModel.ShowDetails = false;
         Render();
         Assert.False(window.FindControl<Panel>("PropertiesPanel")!.IsEffectivelyVisible);
-        Assert.True(window.FindControl<StackPanel>("LaunchButtons")!.IsEffectivelyVisible);
-        Assert.Equal(treeRight, RightEdge(tree), tolerance: 1.5);
+        Assert.False(window.FindControl<ScrollViewer>("BasePropertiesScroll")!.IsEffectivelyVisible);
+        Assert.True(RightEdge(tree) > treeRight); // список занимает скрытую колонку свойств
+        Assert.Equal(0, window.FindControl<Grid>("BodyGrid")!.ColumnDefinitions[2].ActualWidth);
         Assert.Equal(LeftEdge(theme) - 8, RightEdge(search), tolerance: 1.5); // поиск — перед кнопкой темы
         Assert.Equal(searchWidth, search.Bounds.Width, tolerance: 0.5);
         Snapshot(window, "09b-properties-hidden");
@@ -704,18 +820,32 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
-    public async Task Collapse_and_expand_all_buttons_work_only_in_tree()
+    public async Task List_view_controls_live_in_context_menu_and_work_only_in_tree()
     {
         using var fixture = new ViewModelFixture();
         var window = await OpenAsync(fixture);
         var vm = fixture.ViewModel;
-        vm.ToggleFavoriteCommand.Execute(fixture.Base("Бухгалтерия предприятия")); // папка «Избранное»
+        vm.ToggleFavoriteCommand.Execute(fixture.Base("Бухгалтерия предприятия"));
         Render();
-        var collapse = window.FindControl<Button>("CollapseAllButton")!;
-        var expand = window.FindControl<Button>("ExpandAllButton")!;
+        var menu = window.GetVisualDescendants().OfType<Panel>().Select(p => p.ContextMenu).First(m => m is not null)!;
+        var items = menu.Items.OfType<MenuItem>().ToDictionary(i => (string)i.Header!);
+        var view = items["Вид"];
+        Assert.Equal(
+            ["Дерево", "Список", "Развернуть все папки", "Свернуть все папки"],
+            view.Items.OfType<MenuItem>().Select(i => (string)i.Header!));
+        Assert.Null(window.FindControl<Button>("ViewModeButton"));
+        Assert.Null(window.FindControl<Button>("ExpandAllButton"));
+        Assert.Null(window.FindControl<Button>("CollapseAllButton"));
+        var treeItem = view.Items.OfType<MenuItem>().Single(i => (string)i.Header! == "Дерево");
+        var listItem = view.Items.OfType<MenuItem>().Single(i => (string)i.Header! == "Список");
+        var collapse = view.Items.OfType<MenuItem>().Single(i => (string)i.Header! == "Свернуть все папки");
+        var expand = view.Items.OfType<MenuItem>().Single(i => (string)i.Header! == "Развернуть все папки");
+        var listPanel = window.GetVisualDescendants().OfType<Panel>().First(p => p.ContextMenu == menu);
+        menu.Open(listPanel);
+        Render();
         IEnumerable<ViewModels.FolderNodeViewModel> Folders() => vm.TreeItems.OfType<ViewModels.FolderNodeViewModel>();
-        Assert.True(collapse.IsEffectivelyVisible);
-        Assert.True(expand.IsEffectivelyVisible);
+        Assert.True(collapse.IsEnabled);
+        Assert.True(expand.IsEnabled);
 
         collapse.Command!.Execute(null);
         Render();
@@ -728,30 +858,25 @@ public class MainWindowTests
         Assert.All(Folders(), f => Assert.True(f.IsExpanded));
         Assert.Empty(fixture.Settings.Settings.Ui.CollapsedFolders);
 
-        // Кнопки прячутся, но место под них остаётся: поле поиска не прыгает, пока вводишь текст.
-        var search = window.FindControl<TextBox>("SearchBox")!;
-        double SearchLeft() => search.TranslatePoint(default, window)!.Value.X;
-        var searchLeft = SearchLeft();
-        var add = window.FindControl<Button>("AddButton")!;
-        double AddLeft() => add.TranslatePoint(default, window)!.Value.X;
-        var addLeft = AddLeft();
-
-        vm.SearchText = "бух"; // результаты поиска — списком
+        // В поиске — только плоский список: «Дерево» и сворачивание папок недоступны.
+        vm.SearchText = "бух";
         Render();
-        Assert.False(collapse.IsEffectivelyEnabled); // видна, но недоступна
-        Assert.True(collapse.IsEffectivelyVisible);
-        Assert.Equal(searchLeft, SearchLeft(), tolerance: 0.5);
+        menu.Open(listPanel);
+        Render();
+        Assert.False(collapse.IsEnabled);
+        Assert.False(expand.IsEnabled);
+        Assert.False(treeItem.IsEnabled);
+        Assert.True(listItem.IsEnabled);
         vm.SearchText = string.Empty;
         vm.IsTreeMode = false;
         Render();
-        Assert.False(expand.IsEffectivelyEnabled);
-        Assert.True(expand.IsEffectivelyVisible);
-        Assert.Equal(searchLeft, SearchLeft(), tolerance: 0.5);
-        Assert.Equal(addLeft, AddLeft(), tolerance: 0.5); // кнопки после «Развернуть/Свернуть» не сдвигаются
-
+        menu.Open(listPanel);
+        Render();
+        Assert.False(collapse.IsEnabled);
+        Assert.True(treeItem.IsEnabled);
+        Assert.True(listItem.IsEnabled);
+        menu.Close();
         // Пункты контекстного меню — со значками, как у кнопок главного окна.
-        var menu = window.GetVisualDescendants().OfType<Panel>().Select(p => p.ContextMenu).First(m => m is not null)!;
-        var items = menu.Items.OfType<MenuItem>().ToDictionary(i => (string)i.Header!);
         foreach (var header in new[] { "1С: Предприятие", "Конфигуратор", "Запустить с параметрами…", "Удалить", "Новая база…", "Избранное", "Копировать строку подключения" })
         {
             Assert.IsType<ToolIcon>(items[header].Icon);
@@ -795,7 +920,6 @@ public class MainWindowTests
         Assert.Equal(["Выше", "Ниже", "По наименованию"], order.Items.OfType<MenuItem>().Select(i => (string)i.Header!));
         Assert.IsType<Separator>(order.Items[2]);
         Assert.DoesNotContain(items.Keys, h => h is "Выше" or "Ниже" || h.StartsWith("Упорядочить", StringComparison.Ordinal));
-        var listPanel = window.GetVisualDescendants().OfType<Panel>().First(p => p.ContextMenu == menu);
         vm.SelectedTreeItem = bases.OfType<BaseNodeViewModel>().Single(n => n.Name == "Копия бухгалтерии");
         menu.Open(listPanel);
         Render();
@@ -824,7 +948,7 @@ public class MainWindowTests
         // Сначала — правка списка и переключатель режимов, в конце — вид списка/дерева; тема и «Меню» (с настройками) —
         // в верхней строке справа (задача #31).
         Assert.Equal(new[] { "AddButton", "EditButton", "DeleteButton" }, toolbar.Take(3).Select(b => b.Name));
-        Assert.Equal(new[] { "ViewModeButton", "ExpandAllButton", "CollapseAllButton" }, toolbar.TakeLast(3).Select(b => b.Name));
+        Assert.DoesNotContain(toolbar, b => b.Name is "ViewModeButton" or "ExpandAllButton" or "CollapseAllButton");
         Assert.DoesNotContain(toolbar, b => b.Name is "ThemeButton" or "SettingsButton");
         var panel = window.FindControl<StackPanel>("ToolbarButtons")!;
         // Черты между группами («Стиль 1») не в счёт.
@@ -906,7 +1030,7 @@ public class MainWindowTests
         Assert.Contains("flatToolbar", window.Classes);
         Assert.Equal(26, add.GetVisualDescendants().OfType<ToolIcon>().Single().Bounds.Width);
         Assert.True(thumb.IsVisible);
-        Assert.Equal(3, separators.Count(s => s.IsVisible));
+        Assert.Equal(2, separators.Count(s => s.IsVisible));
         Snapshot(window, "16a-style2-flat");
 
         vm.IconStyleIndex = 0;
@@ -914,9 +1038,8 @@ public class MainWindowTests
         Assert.Equal(IconStyle.Flat, fixture.Settings.Settings.Ui.IconStyle);
         Assert.Equal((40, 40), (add.Bounds.Width, add.Bounds.Height));
         Assert.Equal(26, add.GetVisualDescendants().OfType<ToolIcon>().Single().Bounds.Width);
-        Assert.Equal(26, window.FindControl<Button>("ViewModeButton")!.GetVisualDescendants().OfType<Panel>().First(p => p.Classes.Contains("toolbarGlyph")).Bounds.Width);
         Assert.Equal(22, window.FindControl<Button>("ThemeButton")!.GetVisualDescendants().OfType<Panel>().First(p => p.Classes.Contains("toolbarGlyph")).Bounds.Width); // как меню ≡
-        Assert.Equal(3, separators.Count(s => s.IsVisible)); // правка | режимы | сервис | вид (тема и меню — в верхней строке справа)
+        Assert.Equal(2, separators.Count(s => s.IsVisible)); // правка | режимы и метки | сервис
         Assert.Equal(Avalonia.Media.Brushes.Transparent, add.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().First().Background);
 
         // Тумблер: плашка под выбранным режимом, переезжает при переключении.
@@ -1331,3 +1454,5 @@ public class MainWindowTests
         window.CaptureRenderedFrame()?.Save(Path.Combine(directory, name + ".png"), PngBitmapEncoderOptions.Default);
     }
 }
+
+

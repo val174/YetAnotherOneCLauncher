@@ -94,6 +94,8 @@ internal static class AppServices
         services.AddSingleton<InfoBaseCatalogLoader>();
         services.AddSingleton<IProcessLauncher, ProcessLauncher>();
         services.AddSingleton<LaunchCoordinator>();
+        services.AddSingleton<IDebuggerProfileService>(sp =>
+            new DebuggerProfileService(paths, sp.GetRequiredService<ILogger<DebuggerProfileService>>()));
 
         services.AddSingleton<DesktopUiServices>();
         services.AddSingleton<IDialogService>(sp => sp.GetRequiredService<DesktopUiServices>());

@@ -23,11 +23,19 @@ public class ThemeShadeTests
         Assert.Equal(["Чёрный", "Графит", "Нейтральный серый", "Сине-серый"], ThemeShades.Dark.Select(s => s.Name));
         Assert.Equal((LightShade.White, DarkShade.Graphite), (new UiSettings().LightShade, new UiSettings().DarkShade));
 
-        // «Белый» и «Чёрный» — стандартные палитры Fluent, как раньше.
-        Assert.Null(ThemeShades.Palette(LightShade.White));
+        // «Белый» теперь тоже получает нашу палитру: белые карточки и поля на белом фоне.
+        var white = ThemeShades.Palette(LightShade.White)!;
+        Assert.Equal(
+            (Color.Parse("#FFFFFF"), Colors.White, Colors.White),
+            (white.RegionColor, white.AltHigh, white.ChromeMediumLow));
+        Assert.Equal(
+            (Color.Parse("#EEF0F3"), Color.Parse("#E3E6EA"), Color.Parse("#C9CED6")),
+            (white.ChromeLow, white.ChromeMedium, white.ChromeHigh));
+        // «Чёрный» — стандартная палитра Fluent.
         Assert.Null(ThemeShades.Palette(DarkShade.Black));
         var warm = ThemeShades.Palette(LightShade.Warm)!;
-        Assert.Equal((Color.Parse("#F7F5EF"), Colors.White), (warm.RegionColor, warm.AltHigh)); // фон тонирован, поля — белые
+        Assert.Equal((Color.Parse("#F8F6F1"), Colors.White), (warm.RegionColor, warm.AltHigh)); // фон тонирован, поля — белые
+        Assert.Equal(Colors.White, warm.ChromeMediumLow);
         Assert.Equal(Color.Parse("#22272E"), ThemeShades.Palette(DarkShade.Slate)!.RegionColor);
     }
 
@@ -66,19 +74,42 @@ public class ThemeShadeTests
         try
         {
             ThemeShades.Apply(app, LightShade.Warm, DarkShade.Graphite);
-            Assert.Equal((Color.Parse("#F7F5EF"), Color.Parse("#262624")), (Region(light), Region(dark)));
+            Assert.Equal((Color.Parse("#F8F6F1"), Color.Parse("#262624")), (Region(light), Region(dark)));
             ThemeShades.Apply(app, LightShade.Cool, DarkShade.Slate);
-            Assert.Equal((Color.Parse("#F2F5F9"), Color.Parse("#22272E")), (Region(light), Region(dark)));
+            Assert.Equal((Color.Parse("#F3F6FA"), Color.Parse("#22272E")), (Region(light), Region(dark)));
             Assert.Single(app.Styles.OfType<FluentTheme>()); // тема заменяется, а не добавляется
         }
         finally
         {
             ThemeShades.Apply(app, LightShade.White, DarkShade.Black); // остальным тестам — стандартная тема
+            Assert.Equal(Color.Parse("#FFFFFF"), Region(light));
             dark.Close();
             light.Close();
         }
 
         Assert.Equal(Color.Parse("#000000"), Region(dark));
+    }
+
+    [AvaloniaFact]
+    public async Task Selected_row_has_soft_tint_and_accent_marker_and_new_base_is_neutral()
+    {
+        using var fixture = new ViewModelFixture();
+        var window = await MainWindowTests.OpenAsync(fixture);
+        var vm = fixture.ViewModel;
+        vm.ToolbarPlacementIndex = (int)ToolbarPlacement.Left;
+        vm.NavigationCollapsed = false;
+        vm.SelectedTreeItem = vm.TreeItems.OfType<FolderNodeViewModel>()
+            .SelectMany(f => f.Children).OfType<BaseNodeViewModel>().First();
+        MainWindowTests.Render();
+
+        var add = window.FindControl<Button>("WorkspaceAddButton")!;
+        Assert.DoesNotContain("accent", add.Classes);
+        var selected = window.GetVisualDescendants().OfType<TreeViewItem>().First(item => item.IsSelected);
+        var root = selected.GetVisualDescendants().OfType<Border>().First(border => border.Name == "PART_LayoutRoot");
+        var background = Assert.IsAssignableFrom<ISolidColorBrush>(root.Background);
+        Assert.Equal(Color.Parse("#332B7FD0"), background.Color);
+        Assert.Equal(new Thickness(3, 0, 0, 0), root.BorderThickness);
+        window.Close();
     }
 
     [AvaloniaTheory]
@@ -92,6 +123,7 @@ public class ThemeShadeTests
         };
         window.Show();
         window.FindControl<TabControl>("Tabs")!.SelectedItem = window.FindControl<TabItem>("AppearanceTab");
+        window.FindControl<TabControl>("AppearanceTabs")!.SelectedItem = window.FindControl<TabItem>("DesignSubTab");
         MainWindowTests.Render();
 
         Color Preview(string name) =>
@@ -108,7 +140,7 @@ public class ThemeShadeTests
         lightBox.SelectedIndex = (int)LightShade.Warm;
         darkBox.SelectedIndex = (int)DarkShade.Slate;
         MainWindowTests.Render();
-        Assert.Equal((Color.Parse("#F7F5EF"), Color.Parse("#22272E")), (Preview("LightShadePreview"), Preview("DarkShadePreview")));
+        Assert.Equal((Color.Parse("#F8F6F1"), Color.Parse("#22272E")), (Preview("LightShadePreview"), Preview("DarkShadePreview")));
         MainWindowTests.Snapshot(window, "54-shades-settings-" + theme);
         window.Close();
     }

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using YetAnotherOneCLauncher.App.Services;
+using YetAnotherOneCLauncher.Core.Settings;
 
 namespace YetAnotherOneCLauncher.App.ViewModels;
 
@@ -21,9 +22,6 @@ public sealed partial class MainWindowViewModel
         CheckAvailability = CheckAvailability,
         UpdateModeIndex = UpdateModeIndex,
         ShowEdtProjects = ShowEdtProjects,
-        ExportLaunchParameters = _settings.Settings.ListExchange.IncludeLaunchParameters,
-        ExportBaseSettings = _settings.Settings.ListExchange.IncludeBaseSettings,
-        ExportUserNames = _settings.Settings.ListExchange.IncludeUserNames,
         ThemeIndex = ThemeIndex,
         DarkShadeIndex = DarkShadeIndex,
         LightShadeIndex = LightShadeIndex,
@@ -36,6 +34,14 @@ public sealed partial class MainWindowViewModel
         TwoLineRows = TwoLineRows,
         HighlightRunning = HighlightRunning,
         RowStripesIndex = RowStripesIndex,
+        ShowSideToolbar = ShowSideToolbar,
+        ShowTagBar = ShowTagBar,
+        ViewMode = IsTreeMode ? CatalogViewMode.Tree : CatalogViewMode.List,
+        DetailsWidth = DetailsWidth,
+        ColumnWidths = new Dictionary<string, double>(_settings.Settings.Ui.ColumnWidths),
+        Appearance = UiPresetCatalog.Capture(_settings.Settings.Ui),
+        PresetId = _settings.Settings.Ui.PresetId,
+        CustomPresets = [.. _settings.Settings.Ui.CustomPresets],
         HotKeys = HotKeys,
         ParameterTemplates = [.. _settings.Settings.ParameterTemplates],
         AdminTools = [.. _settings.Settings.AdminTools],
@@ -45,13 +51,10 @@ public sealed partial class MainWindowViewModel
     [RelayCommand]
     private async Task OpenSettingsAsync()
     {
-        var settings = new SettingsViewModel(CurrentSettings, ShowAboutCommand, _toolIcons, _files)
+        var settings = new SettingsViewModel(CurrentSettings, ShowAboutCommand, _toolIcons, _files, _dialogs, Backups)
         {
             CheckForUpdatesCommand = CanCheckForUpdates ? CheckForUpdatesCommand : null,
             UpdateStatusText = UpdateStatusText,
-            SaveList = HasPersonalList ? SaveWholeListJsonAsync : null,
-            LoadList = HasPersonalList ? ImportListJsonAsync : null,
-            RestoreList = HasPersonalList ? RestoreListAsync : null,
             ManageTags = ManageTagsAsync,
         };
         if (await _dialogs.EditSettingsAsync(settings))
@@ -86,17 +89,14 @@ public sealed partial class MainWindowViewModel
         TwoLineRows = values.TwoLineRows;
         HighlightRunning = values.HighlightRunning;
         RowStripesIndex = values.RowStripesIndex;
+        ShowSideToolbar = values.ShowSideToolbar;
+        ShowTagBar = values.ShowTagBar;
+        IsTreeMode = values.ViewMode == CatalogViewMode.Tree;
+        DetailsWidth = values.DetailsWidth;
+        ApplyColumnWidths(values.ColumnWidths);
 
-        var exchange = _settings.Settings.ListExchange;
-        if (exchange.IncludeLaunchParameters != values.ExportLaunchParameters
-            || exchange.IncludeBaseSettings != values.ExportBaseSettings
-            || exchange.IncludeUserNames != values.ExportUserNames)
-        {
-            exchange.IncludeLaunchParameters = values.ExportLaunchParameters;
-            exchange.IncludeBaseSettings = values.ExportBaseSettings;
-            exchange.IncludeUserNames = values.ExportUserNames;
-            _settings.RequestSave();
-        }
+        _settings.Settings.Ui.PresetId = values.PresetId;
+        _settings.Settings.Ui.CustomPresets = [.. values.CustomPresets];
 
         if (!values.HotKeys.SameAs(HotKeys))
         {
@@ -120,4 +120,22 @@ public sealed partial class MainWindowViewModel
         // Свои значки, от которых отказались (и загруженные, но не сохранённые), больше не нужны.
         _toolIcons?.RemoveUnused(_settings.Settings.AdminTools);
     }
+
+    /// <summary>Ширины колонок из окна настроек; отсутствующая колонка возвращается к ширине по умолчанию.</summary>
+    private void ApplyColumnWidths(IReadOnlyDictionary<string, double> widths)
+    {
+        foreach (var (column, key) in ColumnNames)
+        {
+            SetColumnWidth(column, widths.TryGetValue(key, out var width) ? width : null);
+        }
+    }
+
+    private static readonly (ListColumn Column, string Key)[] ColumnNames =
+    [
+        (ListColumn.Platform, "Platform"),
+        (ListColumn.Mode, "Mode"),
+        (ListColumn.LastLaunch, "LastLaunch"),
+    ];
 }
+
+

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using YetAnotherOneCLauncher.Core.Settings;
 
 namespace YetAnotherOneCLauncher.App.Services;
@@ -15,6 +15,7 @@ public sealed partial class UserSettingsService : IDisposable
     private readonly ILogger _logger;
     private readonly Lock _gate = new();
     private CancellationTokenSource? _pendingSave;
+    private bool _suppressSaves;
 
     /// <param name="store"><c>null</c> — настройки только в памяти (неподдерживаемая ОС, тесты).</param>
     /// <param name="logger">Лог.</param>
@@ -51,7 +52,7 @@ public sealed partial class UserSettingsService : IDisposable
     /// <summary>Сохранить чуть позже; повторные вызовы откладывают запись.</summary>
     public void RequestSave()
     {
-        if (_store is null)
+        if (_store is null || _suppressSaves)
         {
             return;
         }
@@ -70,6 +71,11 @@ public sealed partial class UserSettingsService : IDisposable
     /// <summary>Сохранить немедленно (при выходе).</summary>
     public async Task FlushAsync()
     {
+        if (_suppressSaves)
+        {
+            return;
+        }
+
         lock (_gate)
         {
             _pendingSave?.Cancel();
@@ -79,6 +85,12 @@ public sealed partial class UserSettingsService : IDisposable
 
         await SaveNowAsync().ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// После восстановления из копии файл настроек уже заменён: старые настройки из памяти
+    /// больше не сохраняются, иначе они перезапишут восстановленные.
+    /// </summary>
+    public void SuppressSaves() => _suppressSaves = true;
 
     public void Dispose()
     {
@@ -126,3 +138,4 @@ public sealed partial class UserSettingsService : IDisposable
     [LoggerMessage(Level = LogLevel.Error, Message = "Не удалось сохранить настройки в {Path}")]
     private static partial void LogSaveFailed(ILogger logger, string path, Exception exception);
 }
+

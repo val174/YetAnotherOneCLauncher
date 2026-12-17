@@ -1,4 +1,4 @@
-﻿# Скриншоты интерфейса для страницы GitHub (README) — docs/screenshots.
+# Скриншоты интерфейса для страницы GitHub (README) — docs/screenshots.
 # Тесты окон сохраняют кадры в PNG, если задан YAOCL_SCREENSHOTS.
 #   powershell -File scripts/screenshots.ps1                     # светлый набор в docs/screenshots
 #   powershell -File scripts/screenshots.ps1 -Theme dark         # тёмный набор в docs/screenshots/dark
@@ -58,6 +58,11 @@ try {
         '21-add-base-variants.png'    = 'add-base.png'
         '48-edt-project-light.png'    = 'edt-projects.png'
         '52-tags-tree.png'            = 'tags.png'
+        '57-navigation-expanded.png' = 'workspace-navigation.png'
+        '62-multi-select.png'        = 'multi-select.png'
+        'settings-design.png'        = 'settings-appearance.png'
+        'settings-presets.png'       = 'settings-presets.png'
+        'settings-data.png'          = 'settings-backups.png'
     }
 
     New-Item -ItemType Directory -Force -Path $out | Out-Null

@@ -183,6 +183,26 @@ public static class PersonalListEditor
         document.Sections.Remove(FindBase(document, target));
     }
 
+    /// <summary>Меняет только сервер (<c>Srvr</c>) у клиент-серверной базы; остальные ключи строки подключения сохраняются.</summary>
+    public static void SetServer(V8iDocument document, BaseEntryRef target, string server)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (string.IsNullOrWhiteSpace(server))
+        {
+            throw new ArgumentException("Сервер не указан.", nameof(server));
+        }
+
+        var section = FindBase(document, target);
+        var connection = ConnectionString.Parse(section.Get(V8iKeys.Connect));
+        if (connection.Kind != ConnectionKind.Server)
+        {
+            throw new ArgumentException("База не является клиент-серверной.", nameof(target));
+        }
+
+        connection[ConnectionString.ServerKey] = server.Trim();
+        section.Set(V8iKeys.Connect, connection.ToString());
+    }
+
     public static V8iSection AddFolder(V8iDocument document, string parentPath, string name)
     {
         ArgumentNullException.ThrowIfNull(document);

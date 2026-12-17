@@ -10,7 +10,7 @@
         MinWidth="600" MinHeight="360"
         c:ToolIcon.IconStyle="{Binding IconStyle}"
         Classes="flatToolbar flatButtons"
-        Classes.toolbarLeft="{Binding IsToolbarLeft}"
+        Classes.toolbarLeft="{Binding IsToolbarEffectiveLeft}"
         Classes.stripeSubtle="{Binding IsStripeSubtle}"
         Classes.stripeModerate="{Binding IsStripeModerate}"
         Classes.stripeStrong="{Binding IsStripeStrong}">
@@ -19,6 +19,36 @@
     <Style Selector="TextBlock.label">
       <Setter Property="Opacity" Value="0.65" />
       <Setter Property="Margin" Value="0,0,12,6" />
+    </Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource RowSelectionBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+    </Style>
+    <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource RowSelectionBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+    </Style>
+    <Style Selector="ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource RowSelectionBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+    </Style>
+    <Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot">
+      <Setter Property="Background" Value="{DynamicResource RowSelectionBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+    </Style>
+    <Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot:pointerover">
+      <Setter Property="Background" Value="{DynamicResource RowSelectionBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+    </Style>
+    <Style Selector="TreeViewItem:selected:pressed /template/ Border#PART_LayoutRoot:pointerover">
+      <Setter Property="Background" Value="{DynamicResource RowSelectionBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
     </Style>
     <!-- Разделитель групп свойств базы. -->
     <Style Selector="Border.propertiesSeparator">
@@ -41,7 +71,7 @@
     <Style Selector="Button.launchMain">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Left" />
-      <Setter Property="Padding" Value="12,7" />
+      <Setter Property="Padding" Value="12,4" />
       <Setter Property="CornerRadius" Value="4,0,0,4" />
     </Style>
     <Style Selector="Button.launchParameters">
@@ -50,6 +80,37 @@
       <Setter Property="Margin" Value="1,0,0,0" />
       <Setter Property="CornerRadius" Value="0,4,4,0" />
     </Style>
+    <Style Selector="Button.launchArrow">
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Margin" Value="1,0,0,0" />
+      <Setter Property="CornerRadius" Value="0,4,4,0" />
+    </Style>
+    <Style Selector="Button.launchSecondary">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Padding" Value="2,6" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.launchMode">
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="Opacity" Value="0.85" />
+    </Style>
+    <Style Selector="Button.propertyGroupHeader">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0,4" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Border.propertyGroupCard">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="8,4,8,6" />
+    </Style>
+    <!-- Группы свойств: стандартный Expander, без переопределения фона. -->
     <!-- Заголовок раздела правой панели. -->
     <Style Selector="TextBlock.sectionHeader">
       <Setter Property="FontSize" Value="{StaticResource SmallFontSize}" />
@@ -125,6 +186,7 @@
          по ширине текста, а при нехватке места имя обрезается, точка остаётся видна. -->
     <Style Selector="Grid.nameWithDot">
       <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
       <Setter Property="Margin" Value="0,0,8,0" />
     </Style>
     <Style Selector="Ellipse.runningDot">
@@ -154,6 +216,9 @@
     <Style Selector="TextBlock.missing">
       <Setter Property="Foreground" Value="#C57C00" />
     </Style>
+    <Style Selector="SelectableTextBlock.missing">
+      <Setter Property="Foreground" Value="#C57C00" />
+    </Style>
     <!-- Список в две строки (настройка «Внешний вид»): колонок нет — платформа, режим запуска и последний запуск
          во второй строке, под наименованием и кнопками запуска. -->
     <Style Selector="Grid#ColumnHeaders.twoLine > TextBlock.cell, Grid#ColumnHeaders.twoLine > Border.columnGrip, Grid.baseRow.twoLine > TextBlock.cell">
@@ -168,15 +233,103 @@
     <Style Selector="Grid.baseRow.twoLine > StackPanel.rowDetails">
       <Setter Property="IsVisible" Value="True" />
     </Style>
+    <!-- В две строки звёздочка и предупреждение не сдвигают имя: они стоят после него. -->
+    <Style Selector="StackPanel.rowTrailingIcons">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Grid.baseRow.twoLine StackPanel.rowLeadingIcons">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Grid.baseRow.twoLine StackPanel.rowTrailingIcons">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <!-- Во второй строке детали начинаются под именем, а не под флажком/звёздочкой. -->
+    <Style Selector="Grid.baseRow.twoLine:not(.edtRow) > StackPanel.rowDetails">
+      <Setter Property="Margin" Value="24,1,0,0" />
+    </Style>
     <!-- Кнопки запуска в строке базы — в колонке наименования, у её правого края: видны у строки под указателем
          и у выделенной (имя на это время обрезается перед ними). Выделенная строка дерева — та, чей TreeViewItem
          выделен сам (не папка выше). -->
     <!-- Кнопки (22 пкс) выше строки текста: отрицательные отступы сверху и снизу — кнопки заходят в поля строки
          и не меняют её высоту, иначе при наведении строки ниже сдвигаются. -->
     <!-- Место (справа или слева от наименования) — стилем, не в разметке: локальное значение стиль не переопределит. -->
+    <Style Selector="CheckBox.rowCheck">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="RowCheckBox" Width="16" Height="16" CornerRadius="4" VerticalAlignment="Center"
+                  Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                  BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}" BorderThickness="1.2">
+            <Path Name="RowCheckMark" Data="M 3.2,8.2 L 6.2,11 L 12.4,4.6" Stroke="#FFFFFF" StrokeThickness="1.8"
+                  StrokeLineCap="Round" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="CheckBox.rowCheck:pointerover /template/ Border#RowCheckBox">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+    </Style>
+    <Style Selector="CheckBox.rowCheck:checked /template/ Border#RowCheckBox">
+      <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+    </Style>
+    <Style Selector="CheckBox.rowCheck:checked /template/ Path#RowCheckMark">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Border.selectionBar">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Padding" Value="6,3" />
+      <Setter Property="Margin" Value="0,0,0,3" />
+    </Style>
+    <Style Selector="Button.selectionAction">
+      <Setter Property="Height" Value="24" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.selectionIcon">
+      <Setter Property="Width" Value="30" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.selectionModeToggle">
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Margin" Value="6,4,0,4" />
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+    <Style Selector="Button.selectionModeToggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FlatButtonHoverBrush}" />
+    </Style>
+    <Style Selector="Button.selectionModeToggle.checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FlatButtonCheckedBrush}" />
+    </Style>
+    <Style Selector="Button.selectionModeToggle.checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource FlatButtonCheckedBrush}" />
+    </Style>
     <Style Selector="Panel.rowLaunchCell">
-      <Setter Property="DockPanel.Dock" Value="Right" />
-      <!-- Кнопки (28 пикселей) не должны влиять на высоту строки при любом шрифте: в Linux строка текста ~18 пикселей. -->
+      <Setter Property="DockPanel.Dock" Value="Right" />      <!-- Кнопки (28 пикселей) не должны влиять на высоту строки при любом шрифте: в Linux строка текста ~18 пикселей. -->
       <Setter Property="Margin" Value="4,-6,8,-6" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -567,7 +720,74 @@
       <Setter Property="Width" Value="22" />
       <Setter Property="Height" Value="22" />
     </Style>
-  </Window.Styles>
+    <!-- Развёрнутая панель навигации: разделы и пункты с подписями. -->
+    <Style Selector="Button.navItem">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Margin" Value="4,0" />
+    </Style>
+    <Style Selector="TextBlock.navCount">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Opacity" Value="0.55" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="8,0,2,0" />
+    </Style>
+    <Style Selector="Button.navItem.selected">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
+    </Style>
+    <Style Selector="TextBlock.navSection">
+      <Setter Property="FontSize" Value="{StaticResource SmallFontSize}" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+      <Setter Property="Margin" Value="12,10,8,4" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.navSectionButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="12,8,8,4" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+      <Setter Property="FontSize" Value="{StaticResource SmallFontSize}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.navSectionChevron">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="4" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Width" Value="24" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+      <Setter Property="FontSize" Value="{StaticResource SmallFontSize}" />
+    </Style>
+    <Style Selector="Button.navTagReset">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="4,2" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="{StaticResource SmallFontSize}" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+    </Style>
+    <!-- Карточка ошибки запуска в правом верхнем углу. -->
+    <Style Selector="Border.errorToast">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+      <Setter Property="BorderBrush" Value="#6B3A36" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="12,10" />
+      <Setter Property="Width" Value="360" />
+    </Style>  </Window.Styles>
 
   <DockPanel>
     <!-- Верхняя строка — она же заголовок окна (задача #31): [скрыть/показать панель слева] [панель команд, если сверху]
@@ -589,7 +809,8 @@
       <Panel x:Name="ToolbarClip" ClipToBounds="True">
       <Panel x:Name="ToolbarPanel">
       <StackPanel x:Name="ToolbarButtons" Spacing="6">
-        <Button x:Name="AddButton" AutomationProperties.Name="Добавить" ToolTip.Tip="Добавить" IsEnabled="{Binding CanEditList}">
+        <Button x:Name="AddButton" AutomationProperties.Name="Добавить" ToolTip.Tip="Добавить" IsEnabled="{Binding CanEditList}"
+                IsVisible="{Binding IsToolbarTop}">
           <c:ToolIcon StrokeThickness="1.5" Brush="{DynamicResource IconAddBrush}" Data="M 8,2 L 8,14 M 2,8 L 14,8" />
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -606,16 +827,18 @@
         </Button>
         <!-- Карандаш: та же команда, что «Изменить…» в контекстном меню и F2. -->
         <Button x:Name="EditButton" AutomationProperties.Name="Изменить" Command="{Binding EditCommand}"
+                IsVisible="{Binding IsToolbarTop}"
                 ToolTip.Tip="{Binding HotKeys.EditSuffix, StringFormat='Изменить базу или переименовать папку{0}'}">
           <c:ToolIcon Brush="{DynamicResource IconSettingsBrush}" Data="{StaticResource EditIconGeometry}" />
         </Button>
         <!-- Корзина: та же команда, что «Удалить» в контекстном меню и Del. -->
         <Button x:Name="DeleteButton" AutomationProperties.Name="Удалить" Command="{Binding DeleteCommand}"
+                IsVisible="{Binding IsToolbarTop}"
                 ToolTip.Tip="{Binding HotKeys.DeleteSuffix, StringFormat='Удалить из списка{0}'}">
           <c:ToolIcon Brush="{DynamicResource IconDeleteBrush}"
                       Data="M 2,4 L 14,4 M 6,4 L 6,1.8 L 10,1.8 L 10,4 M 3.6,4 L 4.5,14.5 L 11.5,14.5 L 12.4,4 M 6.5,6.8 L 6.5,12 M 9.5,6.8 L 9.5,12" />
         </Button>
-        <Border Classes="toolbarSeparator" />
+        <Border Classes="toolbarSeparator" IsVisible="{Binding IsToolbarTop}" />
         <!-- Что показать — переключатель: все базы, недавние, избранное; выбранное положение подсвечено. -->
         <Border x:Name="ListFilterSwitch" Classes="segmented" VerticalAlignment="Stretch">
           <!-- Выбранный сегмент — лёгкая заливка цветом акцента, текст и значки — обычного цвета (в обеих темах). -->
@@ -671,34 +894,6 @@
         <Button x:Name="ClusterConsoleButton" AutomationProperties.Name="Средства администрирования" Command="{Binding OpenClusterConsoleCommand}"
                 ToolTip.Tip="Средства администрирования: инструменты и консоль кластера серверов 1С">
           <c:ToolIcon Brush="{DynamicResource IconClusterBrush}" Data="{StaticResource ClusterIconGeometry}" />
-        </Button>
-        <Border Classes="toolbarSeparator" />
-        <!-- Вид списка — в конце панели. Значок текущего вида: иерархия — дерево папок, строки — плоский список. -->
-        <Button x:Name="ViewModeButton" Command="{Binding ToggleViewModeCommand}">
-          <Panel Classes="toolbarGlyph">
-            <c:ToolIcon IsVisible="{Binding IsTreeMode}" StrokeThickness="1.5" Brush="{DynamicResource IconViewBrush}"
-                        Data="M 1,2.5 L 11,2.5 M 3,2.5 L 3,13 M 3,7.75 L 6,7.75 M 3,13 L 6,13 M 8,7.75 L 15,7.75 M 8,13 L 15,13" />
-            <c:ToolIcon IsVisible="{Binding !IsTreeMode}" StrokeThickness="1.5" Brush="{DynamicResource IconViewBrush}"
-                        Data="M 5,3 L 15,3 M 5,8 L 15,8 M 5,13 L 15,13 M 1,3 L 2.6,3 M 1,8 L 2.6,8 M 1,13 L 2.6,13" />
-          </Panel>
-          <ToolTip.Tip>
-            <Panel>
-              <TextBlock Text="Показано деревом папок. Нажмите для плоского списка" IsVisible="{Binding IsTreeMode}" />
-              <TextBlock Text="Показан плоский список. Нажмите для дерева папок" IsVisible="{Binding !IsTreeMode}" />
-            </Panel>
-          </ToolTip.Tip>
-        </Button>
-        <!-- Только для дерева: «Развернуть все» — стопка папок с минусом, «Свернуть все» — с плюсом.
-             В списке и при поиске недоступны (видны бледными) — остальные кнопки не сдвигаются. -->
-        <Button x:Name="ExpandAllButton" AutomationProperties.Name="Развернуть все папки" Command="{Binding ExpandAllCommand}" IsEnabled="{Binding ShowTree}"
-                ToolTip.Tip="Развернуть все папки">
-          <c:ToolIcon Brush="{DynamicResource IconFolderBrush}"
-                      Data="M 4.5,1.5 L 14.5,1.5 L 14.5,11.5 M 1.5,4.5 L 11.5,4.5 L 11.5,14.5 L 1.5,14.5 Z M 4,9.5 L 9,9.5" />
-        </Button>
-        <Button x:Name="CollapseAllButton" AutomationProperties.Name="Свернуть все папки" Command="{Binding CollapseAllCommand}" IsEnabled="{Binding ShowTree}"
-                ToolTip.Tip="Свернуть все папки">
-          <c:ToolIcon Brush="{DynamicResource IconFolderBrush}"
-                      Data="M 4.5,1.5 L 14.5,1.5 L 14.5,11.5 M 1.5,4.5 L 11.5,4.5 L 11.5,14.5 L 1.5,14.5 Z M 4,9.5 L 9,9.5 M 6.5,7 L 6.5,12" />
         </Button>
       </StackPanel>
       </Panel>
@@ -765,6 +960,16 @@
         </Panel>
       </Button>
 
+      <!-- В развёрнутом «Рабочем месте» панель команд скрыта; на её месте — «Новая база» справа от поиска. -->
+        <Button x:Name="WorkspaceAddButton" DockPanel.Dock="Right" Command="{Binding AddBaseCommand}"
+              IsVisible="{Binding IsToolbarLeft}" Margin="0,0,8,0" Padding="12,0" Height="32" VerticalAlignment="Center"
+              ToolTip.Tip="Новая база">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <c:ToolIcon Classes="buttonIcon" Width="16" Height="16" Data="M 8,2 L 8,14 M 2,8 L 14,8" />
+          <TextBlock Text="Новая база" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+
       <!-- Поиск: сверху — у правого края (перед меню), слева — по центру строки; по бокам — место для перетаскивания. -->
       <Grid x:Name="SearchHost" ColumnDefinitions="*,Auto,0" Margin="8,0">
       <TextBox x:Name="SearchBox" Grid.Column="1" VerticalAlignment="Center"
@@ -772,8 +977,12 @@
                PlaceholderText="{Binding HotKeys.FocusSearchSuffix, StringFormat='Поиск: имя, сервер, путь{0}'}"
                ToolTip.Tip="Поиск по имени, серверу и пути; можно набирать в любой раскладке">
         <TextBox.InnerRightContent>
-          <Button Classes="bare" Content="✕" Command="{Binding ClearSearchCommand}" IsVisible="{Binding HasSearch}"
-                  Background="Transparent" Padding="8,0" ToolTip.Tip="Очистить (Esc, Ctrl+Q)" />
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Classes="secondary" Text="{Binding SearchCounterText}" FontSize="11" VerticalAlignment="Center"
+                       IsVisible="{Binding HasSearch}" />
+            <Button Classes="bare" Content="✕" Command="{Binding ClearSearchCommand}" IsVisible="{Binding HasSearch}"
+                    Background="Transparent" Padding="8,0" ToolTip.Tip="Очистить (Esc, Ctrl+Q)" />
+          </StackPanel>
         </TextBox.InnerRightContent>
       </TextBox>
       </Grid>
@@ -788,18 +997,14 @@
           <Button Padding="8,2" FontSize="{StaticResource SmallFontSize}" Content="{Binding CacheSummaryText}" Command="{Binding OpenCacheManagerCommand}"
                   IsVisible="{Binding CacheSummaryText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                   ToolTip.Tip="Кэш всех баз: размеры, кэш без хозяина, очистка" />
-          <ToggleButton x:Name="PlatformsToggle" Padding="8,2" FontSize="{StaticResource SmallFontSize}">
-            <TextBlock>
-              <Run Text="Платформы: " /><Run Text="{Binding PlatformCount}" />
-            </TextBlock>
+          <ToggleButton x:Name="PlatformsToggle" Padding="8,2" FontSize="{StaticResource SmallFontSize}"
+                        ToolTip.Tip="{Binding PlatformsText}">
+            <TextBlock Text="{Binding PlatformStatusText}" />
           </ToggleButton>
-          <TextBlock FontSize="{StaticResource SmallFontSize}" VerticalAlignment="Center" Margin="4,0" IsVisible="{Binding HasUnavailable}"
-                     ToolTip.Tip="Базы, которые не ответили при проверке, отмечены ⚠">
-            <Run Text="⚠ недоступно: " /><Run Text="{Binding UnavailableCount}" />
-          </TextBlock>
-          <ToggleButton x:Name="WarningsToggle" Padding="8,2" FontSize="{StaticResource SmallFontSize}" IsVisible="{Binding HasWarnings}">
+          <ToggleButton x:Name="WarningsToggle" Padding="8,2" FontSize="{StaticResource SmallFontSize}" IsVisible="{Binding HasStatusWarnings}"
+                        ToolTip.Tip="{Binding WarningsText}">
             <TextBlock>
-              <Run Text="Предупреждения: " /><Run Text="{Binding WarningCount}" />
+              <Run Text="Предупреждения: " /><Run Text="{Binding StatusWarningCount}" />
             </TextBlock>
           </ToggleButton>
           <!-- Значок «окно с правой панелью»: панель закрашена, когда подробности показаны. -->
@@ -823,6 +1028,12 @@
             <c:ToolIcon Width="16" Height="16" Brush="{DynamicResource IconCopyBrush}"
                         Data="M 5,1.5 L 13.5,1.5 L 13.5,11 L 5,11 Z M 2.5,4.5 L 2.5,14 L 10.5,14" />
           </Button>
+        </StackPanel>
+        <!-- «Обновлено …» — без дублирующего сообщения о количестве баз и платформ. -->
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,10,0"
+                    IsVisible="{Binding CatalogUpdatedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Classes="secondary" Text="· " VerticalAlignment="Center" />
+          <TextBlock Classes="secondary" Text="{Binding CatalogUpdatedText}" VerticalAlignment="Center" />
         </StackPanel>
         <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
       </DockPanel>
@@ -881,8 +1092,165 @@
     </Border>
 
     <!-- Панель команд слева (задача #31): та же панель, что сверху, — код переносит её сюда; от списка отделена чертой. -->
-    <Border x:Name="SideToolbarHost" DockPanel.Dock="Left" Classes="sideToolbar" IsVisible="{Binding IsSideToolbarVisible}">
-      <!-- Сюда при панели слева код переносит ToolbarFrame из верхней строки. -->
+    <Border x:Name="SideToolbarHost" DockPanel.Dock="Left" Classes="sideToolbar" IsVisible="{Binding IsToolbarEffectiveLeft}">
+      <DockPanel>
+        <Button x:Name="ExpandNavigationButton" DockPanel.Dock="Top" Classes="headerButton" Command="{Binding ToggleNavigationCommand}"
+                ToolTip.Tip="Развернуть панель навигации" Margin="0,0,0,4">
+          <c:ToolIcon Brush="{DynamicResource IconSettingsBrush}" Data="M 6,3 L 11,8 L 6,13" />
+        </Button>
+        <!-- Сюда при свёрнутой навигации код переносит ToolbarFrame из верхней строки. -->
+        <Border x:Name="SideToolbarContent" />
+      </DockPanel>
+    </Border>
+    <!-- Развёрнутая панель навигации: фильтры, папки, метки и источники. -->
+    <Border x:Name="NavigationPanel" DockPanel.Dock="Left" Classes="sideToolbar" Width="228" IsVisible="{Binding IsNavigationExpanded}">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="4,2,2,6">
+          <TextBlock Text="Навигация" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0" />
+          <Button x:Name="CollapseNavigationButton" Grid.Column="1" Classes="headerButton" Command="{Binding ToggleNavigationCommand}"
+                  ToolTip.Tip="Свернуть панель навигации">
+            <c:ToolIcon Brush="{DynamicResource IconSettingsBrush}" Data="M 10,3 L 5,8 L 10,13" />
+          </Button>
+        </Grid>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="0,0,0,8">
+            <Button Classes="navSectionButton bare" Command="{Binding ToggleNavSectionCommand}" CommandParameter="list">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="СПИСОК" />
+                <TextBlock Grid.Column="1" Text="▾" IsVisible="{Binding IsNavListExpanded}" />
+                <TextBlock Grid.Column="1" Text="▸" IsVisible="{Binding !IsNavListExpanded}" />
+              </Grid>
+            </Button>
+            <StackPanel IsVisible="{Binding IsNavListExpanded}">
+              <Button x:Name="NavAllBasesButton" Classes="navItem bare" Classes.selected="{Binding IsAllBasesMode}" Command="{Binding ShowAllBasesCommand}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <c:ToolIcon Width="16" Height="16" Brush="{DynamicResource IconAllBasesBrush}"
+                              Data="M 2.5,3.5 A 5.5,2 0 1 0 13.5,3.5 A 5.5,2 0 1 0 2.5,3.5 M 2.5,3.5 L 2.5,12.5 A 5.5,2 0 0 0 13.5,12.5 L 13.5,3.5 M 2.5,8 A 5.5,2 0 0 0 13.5,8" />
+                  <TextBlock Grid.Column="1" Text="Все базы" VerticalAlignment="Center" Margin="8,0,0,0" />
+                  <TextBlock Grid.Column="2" Classes="navCount" Text="{Binding AllBasesNavCount}" />
+                </Grid>
+              </Button>
+              <Button x:Name="NavRecentButton" Classes="navItem bare" Classes.selected="{Binding IsRecentMode}" Command="{Binding ShowRecentCommand}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <c:ToolIcon Width="16" Height="16" Brush="{DynamicResource IconRecentBrush}"
+                              Data="M 8,1.8 A 6.2,6.2 0 1 1 7.99,1.8 Z M 8,4.6 L 8,8 L 10.6,9.6" />
+                  <TextBlock Grid.Column="1" Text="Недавние" VerticalAlignment="Center" Margin="8,0,0,0" />
+                  <TextBlock Grid.Column="2" Classes="navCount" Text="{Binding RecentNavCount}" />
+                </Grid>
+              </Button>
+              <Button x:Name="NavFavoritesButton" Classes="navItem bare" Classes.selected="{Binding IsFavoritesMode}" Command="{Binding ShowFavoritesCommand}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <c:ToolIcon Width="16" Height="16" Brush="{DynamicResource IconFavoriteBrush}" Data="{StaticResource StarIconGeometry}" />
+                  <TextBlock Grid.Column="1" Text="Избранное" VerticalAlignment="Center" Margin="8,0,0,0" />
+                  <TextBlock Grid.Column="2" Classes="navCount" Text="{Binding FavoritesNavCount}" />
+                </Grid>
+              </Button>
+              <Button x:Name="NavEdtButton" Classes="navItem bare" Classes.selected="{Binding IsEdtProjectsMode}" Command="{Binding ShowEdtProjectsModeCommand}"
+                      IsVisible="{Binding IsEdtModeAvailable}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <c:ToolIcon Width="16" Height="16" Brush="{DynamicResource IconSettingsBrush}" Data="{StaticResource DesignerIconGeometry}" />
+                  <TextBlock Grid.Column="1" Text="Проекты 1C:EDT" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="2" Classes="navCount" Text="{Binding EdtProjectsNavCount}" />
+                </Grid>
+              </Button>
+            </StackPanel>
+
+            <Button Classes="navSectionButton bare" Command="{Binding ToggleNavSectionCommand}" CommandParameter="folders">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="ПАПКИ" />
+                <TextBlock Grid.Column="1" Text="▾" IsVisible="{Binding IsNavFoldersExpanded}" />
+                <TextBlock Grid.Column="1" Text="▸" IsVisible="{Binding !IsNavFoldersExpanded}" />
+              </Grid>
+            </Button>
+            <ItemsControl x:Name="NavFoldersList" ItemsSource="{Binding NavigationFolders}" IsVisible="{Binding IsNavFoldersExpanded}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FolderNodeViewModel">
+                  <Button Classes="navItem bare" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).NavigateToFolderCommand}"
+                          CommandParameter="{Binding}">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <c:ToolIcon Width="16" Height="16" Brush="{DynamicResource IconFolderBrush}" Data="{StaticResource FolderIconGeometry}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Classes="navCount" Text="{Binding BaseCount}" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Grid ColumnDefinitions="*,Auto,Auto">
+              <Button Grid.Column="0" Classes="navSectionButton bare" Command="{Binding ToggleNavSectionCommand}" CommandParameter="tags">
+                <TextBlock Text="МЕТКИ" />
+              </Button>
+              <Button Grid.Column="1" x:Name="NavClearTagFilterButton" Classes="navTagReset bare"
+                      Content="Сбросить" Command="{Binding ClearTagFilterCommand}" IsVisible="{Binding HasTagFilter}"
+                      ToolTip.Tip="Снять отбор по меткам" AutomationProperties.Name="Снять отбор по меткам" />
+              <Button Grid.Column="2" Classes="navSectionChevron bare"
+                      Command="{Binding ToggleNavSectionCommand}" CommandParameter="tags">
+                <Grid>
+                  <TextBlock Text="▾" IsVisible="{Binding IsNavTagsExpanded}" VerticalAlignment="Center" />
+                  <TextBlock Text="▸" IsVisible="{Binding !IsNavTagsExpanded}" VerticalAlignment="Center" />
+                </Grid>
+              </Button>
+            </Grid>
+            <ItemsControl x:Name="NavTagsList" ItemsSource="{Binding TagFilters}" IsVisible="{Binding IsNavTagsExpanded}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TagFilterViewModel">
+                  <Button Classes="navItem bare" Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleTagFilterCommand}"
+                          CommandParameter="{Binding}" ToolTip.Tip="{Binding Text}">
+                    <Border Classes="tagChip" Classes.selected="{Binding IsSelected}" HorizontalAlignment="Left" c:TagChip.Color="{Binding Color}">
+                      <TextBlock Text="{Binding Text}" />
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Button Classes="navSectionButton bare" Command="{Binding ToggleNavSectionCommand}" CommandParameter="sources">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="ИСТОЧНИКИ" />
+                <TextBlock Grid.Column="1" Text="▾" IsVisible="{Binding IsNavSourcesExpanded}" />
+                <TextBlock Grid.Column="1" Text="▸" IsVisible="{Binding !IsNavSourcesExpanded}" />
+              </Grid>
+            </Button>
+            <StackPanel IsVisible="{Binding IsNavSourcesExpanded}">
+              <Button Classes="navItem bare" Classes.selected="{Binding IsSourceAll}" Command="{Binding ShowAllSourcesCommand}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Все источники" />
+                  <TextBlock Grid.Column="1" Classes="navCount" Text="{Binding AllSourcesNavCount}" />
+                </Grid>
+              </Button>
+              <Button x:Name="NavPersonalSourceButton" Classes="navItem bare" Classes.selected="{Binding IsSourcePersonal}" Command="{Binding ShowPersonalSourceCommand}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Личный список" />
+                  <TextBlock Grid.Column="1" Classes="navCount" Text="{Binding PersonalSourceNavCount}" />
+                </Grid>
+              </Button>
+              <Button x:Name="NavCommonSourceButton" Classes="navItem bare" Classes.selected="{Binding IsSourceCommon}" Command="{Binding ShowCommonSourceCommand}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Общий список" />
+                  <TextBlock Grid.Column="1" Classes="navCount" Text="{Binding CommonSourceNavCount}" />
+                </Grid>
+              </Button>
+            </StackPanel>
+
+            <Border Height="1" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" Margin="8,10" />
+            <Button x:Name="NavAdminButton" Classes="navItem bare" Command="{Binding OpenClusterConsoleCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:ToolIcon Width="16" Height="16" Brush="{DynamicResource IconClusterBrush}" Data="{StaticResource ClusterIconGeometry}" />
+                <TextBlock Text="Администрирование" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="NavSettingsButton" Classes="navItem bare" Command="{Binding OpenSettingsCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:ToolIcon Width="16" Height="16" Brush="{DynamicResource IconSettingsBrush}"
+                            Data="M 8,3.5 A 4.5,4.5 0 1 1 7.99,3.5 Z M 8,6.2 A 1.8,1.8 0 1 1 7.99,6.2 Z"
+                            BoldData="M 12.5,8 L 14.8,8 M 11.18,11.18 L 12.81,12.81 M 8,12.5 L 8,14.8 M 4.82,11.18 L 3.19,12.81 M 3.5,8 L 1.2,8 M 4.82,4.82 L 3.19,3.19 M 8,3.5 L 8,1.2 M 11.18,4.82 L 12.81,3.19" />
+                <TextBlock Text="Настройки" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
     </Border>
     <!-- Строка меток (задача #25): щелчок по метке — показать базы с ней; выбрано несколько — базы со всеми сразу. -->
     <DockPanel x:Name="TagBar" DockPanel.Dock="Top" Margin="12,8,12,4" IsVisible="{Binding IsTagBarVisible}">
@@ -922,84 +1290,15 @@
 
     <!-- Справа: кнопки запуска видны всегда, под ними — свойства выбранной базы (скрываются кнопкой в строке состояния). -->
     <Border x:Name="DetailsBorder" Grid.Column="2" Padding="12,4,12,8"
-            BorderThickness="1,0,0,0" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+            BorderThickness="1,0,0,0" Background="{DynamicResource DetailsPanelBrush}"
+            BorderBrush="{DynamicResource PanelBorderBrush}">
         <DockPanel>
-          <!-- Запуск — над свойствами: кнопки одна под другой, у каждой справа прикреплена «Запустить с параметрами».
-               Ширина постоянная, прижаты к левой границе панели: при расширении панели кнопки не растут. -->
-          <StackPanel x:Name="LaunchButtons" DockPanel.Dock="Top" Spacing="6" Margin="0,4,0,12" Width="220" HorizontalAlignment="Left"
-                      IsVisible="{Binding ShowSideLaunchButtons}">
-            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsBaseOrNothingSelected}">
-              <Button x:Name="LaunchEnterpriseButton" Classes="accent launchMain" Command="{Binding LaunchEnterpriseCommand}"
-                      ToolTip.Tip="F3, Enter или двойной щелчок">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <c:ToolIcon Classes="buttonIcon" Data="{StaticResource EnterpriseIconGeometry}" SolidData="{StaticResource EnterpriseIconGeometry}" />
-                  <TextBlock Text="1С: Предприятие" VerticalAlignment="Center" />
-                </StackPanel>
-              </Button>
-              <Button x:Name="EnterpriseParametersButton" Grid.Column="1" Classes="accent launchParameters"
-                      Command="{Binding LaunchEnterpriseWithParametersCommand}" ToolTip.Tip="1С: Предприятие с параметрами">
-                <c:ToolIcon Classes="buttonIcon" Data="{StaticResource ParametersIconGeometry}" SolidData="{StaticResource ParametersKnobsIconGeometry}" />
-              </Button>
-            </Grid>
-            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsBaseOrNothingSelected}">
-              <Button x:Name="LaunchDesignerButton" Classes="launchMain" Command="{Binding LaunchDesignerCommand}" ToolTip.Tip="F4">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <c:ToolIcon Classes="buttonIcon" Data="{StaticResource DesignerIconGeometry}" />
-                  <TextBlock Text="Конфигуратор" VerticalAlignment="Center" />
-                </StackPanel>
-              </Button>
-              <Button x:Name="DesignerParametersButton" Grid.Column="1" Classes="launchParameters"
-                      Command="{Binding LaunchDesignerWithParametersCommand}" ToolTip.Tip="Конфигуратор с параметрами">
-                <c:ToolIcon Classes="buttonIcon" Data="{StaticResource ParametersIconGeometry}" SolidData="{StaticResource ParametersKnobsIconGeometry}" />
-              </Button>
-            </Grid>
-            <!-- База связана с проектом 1C:EDT (поле «Проект 1C:EDT» в форме базы): открыть проект. -->
-            <Button x:Name="BaseEdtButton" Classes="launchMain single" Command="{Binding OpenInEdtCommand}"
-                    IsVisible="{Binding HasSelectedBaseEdtProject}" ToolTip.Tip="Открыть связанный проект в 1C:EDT">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Panel Classes="edtIcon">
-                  <c:ToolIcon Classes="buttonIcon" Data="{StaticResource DesignerIconGeometry}" />
-                  <Image Source="{Binding EdtIcon}" Width="18" Height="18" RenderOptions.BitmapInterpolationMode="HighQuality" />
-                </Panel>
-                <TextBlock Text="{Binding SelectedBaseEdtButtonText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-              </StackPanel>
-            </Button>
-            <!-- Выделен проект 1C:EDT: открыть его и EDT Start вместо кнопок запуска базы. -->
-            <Button x:Name="OpenInEdtButton" Classes="accent launchMain single" Command="{Binding OpenInEdtCommand}"
-                    IsVisible="{Binding IsEdtProjectSelected}" ToolTip.Tip="Enter или двойной щелчок">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Panel Classes="edtIcon">
-                  <c:ToolIcon Classes="buttonIcon" Data="{StaticResource DesignerIconGeometry}" />
-                  <Image Source="{Binding EdtIcon}" Width="18" Height="18" RenderOptions.BitmapInterpolationMode="HighQuality" />
-                </Panel>
-                <TextBlock Text="Открыть в 1C:EDT" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <Button x:Name="EdtStartButton" Classes="launchMain single" Command="{Binding OpenEdtStartCommand}"
-                    IsVisible="{Binding IsEdtProjectSelected}" ToolTip.Tip="Открыть 1C:EDT Start — проекты и версии EDT">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Panel Classes="edtIcon">
-                  <c:ToolIcon Classes="buttonIcon" Data="{StaticResource StarterIconGeometry}" />
-                  <Image Source="{Binding EdtIcon}" Width="18" Height="18" RenderOptions.BitmapInterpolationMode="HighQuality" />
-                </Panel>
-                <TextBlock Text="1C:EDT Start" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-            <!-- Стандартный стартер 1С (1cestart) — со своим списком баз; не зависит от выбранной базы. -->
-            <Button x:Name="LaunchStarterButton" Classes="launchMain single" Command="{Binding LaunchStarterCommand}" IsVisible="{Binding IsBaseOrNothingSelected}"
-                    ToolTip.Tip="Запустить стандартный стартер 1С (1cestart)">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <c:ToolIcon Classes="buttonIcon" Data="{StaticResource StarterIconGeometry}" />
-                <TextBlock Text="Стартер 1С" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
-          </StackPanel>
-          <TextBlock x:Name="PropertiesHeader" DockPanel.Dock="Top" Classes="sectionHeader" Text="{Binding PropertiesHeaderText}"
-                     IsVisible="{Binding ShowDetails}" />
         <Panel x:Name="PropertiesPanel" IsVisible="{Binding ShowDetails}">
-        <TextBlock Text="Выберите базу" Opacity="0.6" IsVisible="{Binding ShowNoSelectionHint}"
-                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-        <ScrollViewer IsVisible="{Binding HasSelection}" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel IsVisible="{Binding ShowNoSelectionHint}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+          <TextBlock Text="Выберите базу" Opacity="0.6" HorizontalAlignment="Center" />
+          <Button x:Name="EmptyStarterButton" Content="Стартер 1С" Command="{Binding LaunchStarterCommand}" HorizontalAlignment="Center" />
+        </StackPanel>
+        <ScrollViewer x:Name="BasePropertiesScroll" IsVisible="{Binding IsBasePropertiesVisible}" HorizontalScrollBarVisibility="Disabled">
           <!-- Справа — место под полосу прокрутки: в теме Fluent она рисуется поверх содержимого. -->
           <StackPanel Spacing="10" Margin="0,0,12,0" Grid.IsSharedSizeScope="True">
             <DockPanel>
@@ -1018,8 +1317,93 @@
                   </Panel>
                 </StackPanel>
               </Button>
+              <Button x:Name="EditInspectorButton" DockPanel.Dock="Right" Classes="icon" Command="{Binding EditCommand}"
+                      VerticalAlignment="Top" Padding="6,4" AutomationProperties.Name="Изменить"
+                      ToolTip.Tip="{Binding HotKeys.EditSuffix, StringFormat='Изменить базу{0}'}">
+                <c:ToolIcon Brush="{DynamicResource IconSettingsBrush}" Data="{StaticResource EditIconGeometry}" />
+              </Button>
               <SelectableTextBlock Text="{Binding SelectedInfoBase.Name}" FontSize="{StaticResource TitleFontSize}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,8,0" />
             </DockPanel>
+
+            <!-- Кнопка запуска — под именем базы, перед метками. -->
+            <StackPanel x:Name="LaunchButtons" Spacing="6" Margin="0,0,0,2" HorizontalAlignment="Stretch"
+                        IsVisible="{Binding ShowSideLaunchButtons}">
+              <Grid x:Name="LaunchSplitGroup" ColumnDefinitions="*,Auto">
+                <Button x:Name="LaunchEnterpriseButton" Classes="accent launchMain" Command="{Binding LaunchDefaultCommand}"
+                        IsEnabled="{Binding HasSelection}" HorizontalContentAlignment="Left"
+                        ToolTip.Tip="{Binding DefaultLaunchModeCaption, StringFormat='Запустить: {0} (F3)'}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <c:ToolIcon Classes="buttonIcon" Data="{StaticResource EnterpriseIconGeometry}" SolidData="{StaticResource EnterpriseIconGeometry}" />
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="Запустить" FontSize="14" />
+                      <TextBlock Classes="launchMode" Text="{Binding DefaultLaunchModeCaption}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Button>
+                <Button x:Name="LaunchModesButton" Grid.Column="1" Classes="accent launchArrow"
+                        IsEnabled="{Binding HasSelection}" ToolTip.Tip="Режим запуска по умолчанию и параметры">
+                  <c:ToolIcon Classes="buttonIcon" Data="M 4,6 L 8,10 L 12,6" />
+                  <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="1С: Предприятие" Command="{Binding SetDefaultLaunchModeCommand}" CommandParameter="Enterprise">
+                        <MenuItem.Icon>
+                          <Panel>
+                            <c:ToolIcon Classes="menuIcon" Data="M 8,2.2 A 5.8,5.8 0 1 1 7.99,2.2 Z" />
+                            <c:ToolIcon Classes="menuIcon" Data="M 8,5 A 3,3 0 1 1 7.99,5 Z" SolidData="M 8,5 A 3,3 0 1 1 7.99,5 Z"
+                                        IsVisible="{Binding IsDefaultEnterprise}" />
+                          </Panel>
+                        </MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem Header="Конфигуратор" Command="{Binding SetDefaultLaunchModeCommand}" CommandParameter="Designer">
+                        <MenuItem.Icon>
+                          <Panel>
+                            <c:ToolIcon Classes="menuIcon" Data="M 8,2.2 A 5.8,5.8 0 1 1 7.99,2.2 Z" />
+                            <c:ToolIcon Classes="menuIcon" Data="M 8,5 A 3,3 0 1 1 7.99,5 Z" SolidData="M 8,5 A 3,3 0 1 1 7.99,5 Z"
+                                        IsVisible="{Binding IsDefaultDesigner}" />
+                          </Panel>
+                        </MenuItem.Icon>
+                      </MenuItem>
+                      <Separator />
+                      <MenuItem Header="Запустить в Конфигураторе" Command="{Binding LaunchDesignerCommand}" />
+                      <MenuItem Header="Запустить с параметрами…" Command="{Binding LaunchEnterpriseWithParametersCommand}" />
+                      <MenuItem Header="Конфигуратор с параметрами…" Command="{Binding LaunchDesignerWithParametersCommand}" />
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
+              </Grid>
+
+              <!-- Вторичные действия строкой: Конфигуратор, Параметры, Ещё. -->
+              <Grid ColumnDefinitions="*,Auto,*,Auto,*">
+                <Button x:Name="LaunchDesignerButton" Grid.Column="0" Classes="launchSecondary" Command="{Binding LaunchDesignerCommand}"
+                        ToolTip.Tip="Запустить выбранную базу в Конфигураторе (F4)">
+                  <StackPanel Orientation="Horizontal" Spacing="3">
+                    <c:ToolIcon Width="13" Height="13" Data="{StaticResource DesignerIconGeometry}" />
+                    <TextBlock Text="Конфигуратор" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button x:Name="LaunchParametersButton" Grid.Column="2" Classes="launchSecondary" Command="{Binding LaunchWithParametersCommand}"
+                        ToolTip.Tip="Запустить с параметрами (F6)">
+                  <StackPanel Orientation="Horizontal" Spacing="3">
+                    <c:ToolIcon Width="13" Height="13" Data="{StaticResource ParametersKnobsIconGeometry}" />
+                    <TextBlock Text="Параметры" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+                <Button x:Name="LaunchMoreButton" Grid.Column="4" Classes="launchSecondary" ToolTip.Tip="Стартер 1С и 1C:EDT">
+                  <StackPanel Orientation="Horizontal" Spacing="3">
+                    <c:ToolIcon Width="13" Height="13" Data="M 2.5,8 A 1.2,1.2 0 1 1 4.9,8 A 1.2,1.2 0 1 1 2.5,8 Z M 6.8,8 A 1.2,1.2 0 1 1 9.2,8 A 1.2,1.2 0 1 1 6.8,8 Z M 11.1,8 A 1.2,1.2 0 1 1 13.5,8 A 1.2,1.2 0 1 1 11.1,8 Z" />
+                    <TextBlock Text="Ещё" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Стартер 1С" Command="{Binding LaunchStarterCommand}" />
+                      <MenuItem Header="Открыть в 1C:EDT" Command="{Binding OpenInEdtCommand}"
+                                IsVisible="{Binding ShowOpenInEdtMenu}" />
+                      <MenuItem Header="1C:EDT Start" Command="{Binding OpenEdtStartCommand}" />
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
+              </Grid>
+            </StackPanel>
 
             <!-- Метки базы: крестик снимает метку, «+» — поставить (подсказки — из имеющихся меток). -->
             <Grid x:Name="TagsGrid">
@@ -1027,9 +1411,10 @@
                 <ColumnDefinition Width="Auto" SharedSizeGroup="PropertyLabel" />
                 <ColumnDefinition Width="*" />
               </Grid.ColumnDefinitions>
-              <TextBlock Classes="label" Text="Метки" VerticalAlignment="Center" />
+              <TextBlock Classes="label" Text="Метки" VerticalAlignment="Center" Margin="0,0,12,0" />
               <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                <ItemsControl x:Name="SelectedTagsList" ItemsSource="{Binding SelectedInfoBase.Tags, FallbackValue={x:Null}}">
+                <ItemsControl x:Name="SelectedTagsList" ItemsSource="{Binding SelectedInfoBase.Tags, FallbackValue={x:Null}}"
+                              VerticalAlignment="Center">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                       <WrapPanel />
@@ -1047,7 +1432,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Button x:Name="AddTagButton" Classes="icon" Margin="0,2" ToolTip.Tip="Поставить метку">
+                <Button x:Name="AddTagButton" Classes="icon" Margin="0,2" VerticalAlignment="Center" ToolTip.Tip="Поставить метку">
                   <c:ToolIcon Brush="{DynamicResource IconAddBrush}" Data="{StaticResource AddIconGeometry}" />
                   <Button.Flyout>
                     <Flyout Placement="BottomEdgeAlignedLeft">
@@ -1058,76 +1443,181 @@
               </WrapPanel>
             </Grid>
 
-            <!-- Свойства тремя группами: как запускается; откуда база в списке; состояние и история. -->
-            <Grid x:Name="PropertiesGrid" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" SharedSizeGroup="PropertyLabel" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-              <TextBlock Grid.Row="0" Classes="label" Text="Тип" />
-              <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.ConnectionKindText}" />
-              <TextBlock Grid.Row="1" Classes="label" Text="Клиент" />
-              <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.ClientText}" />
-              <TextBlock Grid.Row="2" Classes="label" Text="Платформа" />
-              <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.PlatformText}"
-                                   ToolTip.Tip="{Binding SelectedInfoBase.PlatformToolTip}" />
-              <TextBlock Grid.Row="3" Classes="label" Text="Параметры" />
-              <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.LaunchParametersText}" />
-              <TextBlock Grid.Row="4" Classes="label" Text="Пользователь" />
-              <SelectableTextBlock Grid.Row="4" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.UserText}" />
-              <TextBlock Grid.Row="5" Classes="label" Text="Подключение" />
-              <DockPanel Grid.Row="5" Grid.Column="1" Margin="0,0,0,6">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="2,-3,0,0">
-                  <Button x:Name="CopyConnectionButton" Classes="icon" Command="{Binding CopyConnectionStringCommand}"
-                          ToolTip.Tip="Копировать строку подключения">
-                    <!-- Два листа. -->
-                    <c:ToolIcon Brush="{DynamicResource IconCopyBrush}" Data="M 5,1.5 L 13.5,1.5 L 13.5,11 L 5,11 Z M 2.5,4.5 L 2.5,14 L 10.5,14" />
-                  </Button>
-                  <Button x:Name="OpenBaseFolderButton" Classes="icon" Command="{Binding OpenBaseFolderCommand}"
-                          IsVisible="{Binding SelectedInfoBase.IsFileBase, FallbackValue=False}"
-                          ToolTip.Tip="Открыть каталог базы">
-                    <!-- Папка. -->
-                    <c:ToolIcon Brush="{DynamicResource IconFolderBrush}" Data="M 1.5,3 L 6,3 L 7.5,4.5 L 14.5,4.5 L 14.5,13.5 L 1.5,13.5 Z M 1.5,6.5 L 14.5,6.5" />
-                  </Button>
+            <!-- Карточка «нет платформы»: подсказывает действие, а не оставляет в тупике. -->
+            <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4" Padding="8"
+                    IsVisible="{Binding SelectedInfoBase.IsPlatformMissing, FallbackValue=False}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="Платформа не установлена" FontWeight="SemiBold" />
+                <TextBlock Classes="secondary" TextWrapping="Wrap"
+                           Text="Выберите установленную версию для этой базы — лаунчер запомнит выбор." />
+                <WrapPanel Orientation="Horizontal">
+                  <Button Content="Выбрать версию" Margin="0,0,8,4" Command="{Binding ChoosePlatformVersionCommand}" />
+                  <Button x:Name="LaunchFallbackButton" Content="{Binding FallbackPlatformActionText}" Margin="0,0,0,4"
+                          Command="{Binding LaunchOnFallbackPlatformCommand}"
+                          IsVisible="{Binding IsFallbackPlatformAvailable}" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Свойства тремя группами: тонкие заголовки с шевроном, без залитых плашек. -->
+            <StackPanel x:Name="PropertyGroups" Spacing="6" Grid.IsSharedSizeScope="True">
+              <Border Classes="propertyGroupCard">
+                <StackPanel>
+              <Button x:Name="LaunchPropertiesHeader" Classes="propertyGroupHeader bare"
+                      Command="{Binding TogglePropertiesGroupCommand}" CommandParameter="launch"
+                      ToolTip.Tip="Свернуть или развернуть группу «Запуск»">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Panel Width="12" Height="12" VerticalAlignment="Center">
+                    <c:ToolIcon Width="10" Height="10" Brush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                Data="M 3,5 L 8,10 L 13,5" IsVisible="{Binding IsLaunchPropertiesExpanded}" />
+                    <c:ToolIcon Width="10" Height="10" Brush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                Data="M 5,3 L 10,8 L 5,13" IsVisible="{Binding !IsLaunchPropertiesExpanded}" />
+                  </Panel>
+                  <TextBlock Text="Запуск" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </StackPanel>
-                <SelectableTextBlock Text="{Binding SelectedInfoBase.ConnectionText}" TextWrapping="Wrap" />
-              </DockPanel>
+              </Button>
+              <StackPanel IsVisible="{Binding IsLaunchPropertiesExpanded}">
+                <Grid x:Name="LaunchPropertiesGrid" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="14,2,0,6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="PropertyLabel" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Row="0" Classes="label" Text="Тип" />
+                  <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.ConnectionKindText}" />
+                  <TextBlock Grid.Row="1" Classes="label" Text="Клиент" />
+                  <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.ClientText}" />
+                  <TextBlock Grid.Row="2" Classes="label" Text="Платформа" />
+                  <StackPanel Grid.Row="2" Grid.Column="1">
+                    <SelectableTextBlock Classes="value" Classes.missing="{Binding SelectedInfoBase.IsPlatformMissing}"
+                                         Text="{Binding SelectedInfoBase.PlatformText}" TextWrapping="Wrap"
+                                         ToolTip.Tip="{Binding SelectedInfoBase.PlatformToolTip}" />
+                    <Button Classes="link bare" Content="Выбрать версию" HorizontalAlignment="Left" Padding="0,2,0,0"
+                            Command="{Binding ChoosePlatformVersionCommand}"
+                            IsVisible="{Binding SelectedInfoBase.IsPlatformMissing, FallbackValue=False}" />
+                  </StackPanel>
+                  <TextBlock Grid.Row="3" Classes="label" Text="Параметры" />
+                  <DockPanel Grid.Row="3" Grid.Column="1">
+                    <Button DockPanel.Dock="Right" Classes="link bare" Content="Задать" Margin="6,0,0,0"
+                            Command="{Binding EditLaunchSettingsCommand}" />
+                    <SelectableTextBlock Classes="value" Text="{Binding SelectedInfoBase.LaunchParametersText}" />
+                  </DockPanel>
+                  <TextBlock Grid.Row="4" Classes="label" Text="Пользователь" />
+                  <SelectableTextBlock Grid.Row="4" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.UserText}" />
+                </Grid>
+              </StackPanel>
+              </StackPanel>
+              </Border>
 
-              <Border Grid.Row="6" Grid.ColumnSpan="2" Classes="propertiesSeparator" />
-              <TextBlock Grid.Row="7" Classes="label" Text="Источник" />
-              <SelectableTextBlock Grid.Row="7" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.SourceText}"
-                                   ToolTip.Tip="{Binding SelectedInfoBase.SourceLocation}" />
-              <TextBlock Grid.Row="8" Classes="label" Text="Группа" />
-              <SelectableTextBlock Grid.Row="8" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.FolderText}"
-                                   ToolTip.Tip="{Binding SelectedInfoBase.FolderPathTip}" />
-              <TextBlock Grid.Row="9" Classes="label" Text="Проект 1C:EDT" IsVisible="{Binding IsEdtEnabled}" />
-              <SelectableTextBlock x:Name="BaseEdtProjectText" Grid.Row="9" Grid.Column="1" Classes="value" Text="{Binding SelectedBaseEdtProjectText}" IsVisible="{Binding IsEdtEnabled}"
-                                   ToolTip.Tip="Связь задаётся в форме базы (поле «Проект 1C:EDT»)" />
+              <Border Classes="propertyGroupCard">
+                <StackPanel>
+              <Button x:Name="ConnectionPropertiesHeader" Classes="propertyGroupHeader bare"
+                      Command="{Binding TogglePropertiesGroupCommand}" CommandParameter="connection"
+                      ToolTip.Tip="Свернуть или развернуть группу «Подключение»">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Panel Width="12" Height="12" VerticalAlignment="Center">
+                    <c:ToolIcon Width="10" Height="10" Brush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                Data="M 3,5 L 8,10 L 13,5" IsVisible="{Binding IsConnectionPropertiesExpanded}" />
+                    <c:ToolIcon Width="10" Height="10" Brush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                Data="M 5,3 L 10,8 L 5,13" IsVisible="{Binding !IsConnectionPropertiesExpanded}" />
+                  </Panel>
+                  <TextBlock Text="Подключение" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <StackPanel IsVisible="{Binding IsConnectionPropertiesExpanded}">
+                <Grid x:Name="ConnectionPropertiesGrid" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="14,2,0,6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="PropertyLabel" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Row="0" Classes="label" Text="Строка" />
+                  <DockPanel Grid.Row="0" Grid.Column="1" Margin="0,0,0,6">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="2,-3,0,0">
+                      <Button x:Name="CopyConnectionButton" Classes="icon" Command="{Binding CopyConnectionStringCommand}"
+                              ToolTip.Tip="Копировать строку подключения">
+                        <c:ToolIcon Brush="{DynamicResource IconCopyBrush}" Data="M 5,1.5 L 13.5,1.5 L 13.5,11 L 5,11 Z M 2.5,4.5 L 2.5,14 L 10.5,14" />
+                      </Button>
+                      <Button x:Name="OpenBaseFolderButton" Classes="icon" Command="{Binding OpenBaseFolderCommand}"
+                              IsVisible="{Binding SelectedInfoBase.IsFileBase, FallbackValue=False}"
+                              ToolTip.Tip="Открыть каталог базы">
+                        <c:ToolIcon Brush="{DynamicResource IconFolderBrush}" Data="M 1.5,3 L 6,3 L 7.5,4.5 L 14.5,4.5 L 14.5,13.5 L 1.5,13.5 Z M 1.5,6.5 L 14.5,6.5" />
+                      </Button>
+                    </StackPanel>
+                    <SelectableTextBlock Text="{Binding SelectedInfoBase.ConnectionText}" TextWrapping="Wrap" />
+                  </DockPanel>
+                  <TextBlock Grid.Row="1" Classes="label" Text="Источник" />
+                  <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.SourceText}"
+                                       ToolTip.Tip="{Binding SelectedInfoBase.SourceLocation}" />
+                  <TextBlock Grid.Row="2" Classes="label" Text="Группа" />
+                  <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.FolderText}"
+                                       ToolTip.Tip="{Binding SelectedInfoBase.FolderPathTip}" />
+                  <TextBlock Grid.Row="3" Classes="label" Text="Проект 1C:EDT" IsVisible="{Binding IsEdtEnabled}" />
+                  <SelectableTextBlock x:Name="BaseEdtProjectText" Grid.Row="3" Grid.Column="1" Classes="value"
+                                       Text="{Binding SelectedBaseEdtProjectText}" IsVisible="{Binding IsEdtEnabled}"
+                                       ToolTip.Tip="Связь задаётся в форме базы (поле «Проект 1C:EDT»)" />
+                  <TextBlock Grid.Row="4" Classes="label" Text="Сервер" IsVisible="{Binding CanChangeSelectedBaseServer}" />
+                  <Button Grid.Row="4" Grid.Column="1" Classes="link bare" Content="Сменить сервер…"
+                          Command="{Binding ChangeServerForBaseCommand}" CommandParameter="{Binding SelectedInfoBase}"
+                          HorizontalAlignment="Left" Padding="0,2,0,0" IsVisible="{Binding CanChangeSelectedBaseServer}" />
+                </Grid>
+              </StackPanel>
+              </StackPanel>
+              </Border>
 
-              <Border Grid.Row="10" Grid.ColumnSpan="2" Classes="propertiesSeparator" />
-              <TextBlock Grid.Row="11" Classes="label" Text="Кэш" />
-              <SelectableTextBlock Grid.Row="11" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.CacheText}" />
-              <TextBlock Grid.Row="12" Classes="label" Text="Доступность" />
-              <SelectableTextBlock Grid.Row="12" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.AvailabilityText}" />
-              <TextBlock Grid.Row="13" Classes="label" Text="Последний запуск" />
-              <SelectableTextBlock Grid.Row="13" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.LastLaunchText}"
-                                   ToolTip.Tip="{Binding SelectedInfoBase.LastLaunchToolTip, FallbackValue={x:Null}}" />
-              <TextBlock Grid.Row="14" Classes="label" Text="Запусков" />
-              <SelectableTextBlock Grid.Row="14" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.LaunchCount}" />
-            </Grid>
-
-            <WrapPanel>
-              <Button Content="Параметры запуска…" Command="{Binding EditLaunchSettingsCommand}" Margin="0,0,6,6"
-                      ToolTip.Tip="Параметры командной строки, пользователь и пароль — хранятся в лаунчере" />
-              <Button Content="Очистить кэш" Command="{Binding ClearCacheCommand}" Margin="0,0,6,6"
-                      ToolTip.Tip="Удалить кэш базы; 1С заполнит его заново при запуске" />
-            </WrapPanel>
+              <Border Classes="propertyGroupCard">
+                <StackPanel>
+              <Button x:Name="StatePropertiesHeader" Classes="propertyGroupHeader bare"
+                      Command="{Binding TogglePropertiesGroupCommand}" CommandParameter="state"
+                      ToolTip.Tip="Свернуть или развернуть группу «Состояние»">
+                <Grid ColumnDefinitions="Auto,Auto,*">
+                  <Panel Width="12" Height="12" VerticalAlignment="Center">
+                    <c:ToolIcon Width="10" Height="10" Brush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                Data="M 3,5 L 8,10 L 13,5" IsVisible="{Binding IsStatePropertiesExpanded}" />
+                    <c:ToolIcon Width="10" Height="10" Brush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                Data="M 5,3 L 10,8 L 5,13" IsVisible="{Binding !IsStatePropertiesExpanded}" />
+                  </Panel>
+                  <TextBlock Grid.Column="1" Text="Состояние" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0" />
+                  <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding SelectedInfoBase.StateSummaryText}"
+                             TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8,0,0,0"
+                             IsVisible="{Binding !IsStatePropertiesExpanded}" />
+                </Grid>
+              </Button>
+              <StackPanel IsVisible="{Binding IsStatePropertiesExpanded}">
+                <Grid x:Name="StatePropertiesGrid" RowDefinitions="Auto,Auto,Auto,Auto" Margin="14,2,0,6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="PropertyLabel" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Row="0" Classes="label" Text="Кэш" />
+                  <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.CacheText}" />
+                  <TextBlock Grid.Row="1" Classes="label" Text="Доступность" />
+                  <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.AvailabilityText}" />
+                  <TextBlock Grid.Row="2" Classes="label" Text="Последний запуск" />
+                  <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.LastLaunchText}"
+                                       ToolTip.Tip="{Binding SelectedInfoBase.LastLaunchToolTip, FallbackValue={x:Null}}" />
+                  <TextBlock Grid.Row="3" Classes="label" Text="Запусков" />
+                  <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="value" Text="{Binding SelectedInfoBase.LaunchCount}" />
+                </Grid>
+              </StackPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
           </StackPanel>
-        </ScrollViewer>
-        <!-- Свойства проекта 1C:EDT. -->
+        </ScrollViewer>        <!-- Свойства проекта 1C:EDT. -->
         <ScrollViewer x:Name="EdtProjectPanel" IsVisible="{Binding IsEdtProjectSelected}" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Spacing="10" Margin="0,0,12,0">
             <SelectableTextBlock Text="{Binding SelectedEdtProject.Name, FallbackValue=''}" FontSize="{StaticResource TitleFontSize}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <Button x:Name="OpenInEdtButton" Classes="accent launchMain single" Command="{Binding OpenInEdtCommand}"
+                    IsVisible="{Binding ShowSideLaunchButtons}" HorizontalAlignment="Stretch"
+                    ToolTip.Tip="Enter или двойной щелчок">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Panel Classes="edtIcon">
+                  <c:ToolIcon Classes="buttonIcon" Data="{StaticResource DesignerIconGeometry}" />
+                  <Image Source="{Binding EdtIcon}" Width="18" Height="18" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                </Panel>
+                <TextBlock Text="Открыть в 1C:EDT" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
             <Grid x:Name="EdtPropertiesGrid" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
               <TextBlock Grid.Row="0" Classes="label" Text="Рабочая область" />
               <DockPanel Grid.Row="0" Grid.Column="1" Margin="0,0,0,6">
@@ -1168,11 +1658,93 @@
 
     <!-- Основное: дерево или список. Контекстное меню действует на выделенную базу. -->
     <DockPanel Grid.Column="0" Margin="8,4,8,8">
-    <!-- Заголовки колонок. Колонки справа — фиксированной ширины и прижаты к правому краю строки,
-         поэтому совпадают и в дереве, где вложенные базы сдвинуты вправо. -->
+    <Border x:Name="SelectionBar" DockPanel.Dock="Top" Classes="selectionBar" IsVisible="{Binding IsSelectionMode}">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <TextBlock Text="{Binding SelectionSummary}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,6,0" />
+          <Button x:Name="SelectionLaunchButton" Classes="accent selectionAction" Content="Запустить"
+                  Command="{Binding LaunchSelectedDefaultCommand}"
+                  IsEnabled="{Binding HasCheckedBases}"
+                  ToolTip.Tip="Запустить выбранные базы в сохранённом для каждой режиме" />
+          <Button x:Name="SelectionFavoriteButton" Classes="selectionAction" Content="{Binding SelectionFavoriteText}"
+                  Command="{Binding ToggleSelectedFavoriteCommand}" IsEnabled="{Binding HasCheckedBases}" />
+          <Button x:Name="SelectionTagsButton" Classes="selectionAction" Content="Метки" IsEnabled="{Binding HasCheckedBases}">
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                <MenuItem x:Name="SelectionTagsMenu" Header="Метки" ItemsSource="{Binding TagMenuItems}">
+                  <MenuItem.Styles>
+                    <Style Selector="MenuItem#SelectionTagsMenu > MenuItem" x:DataType="vm:TagMenuItemViewModel">
+                      <Setter Property="Header" Value="{Binding Header}" />
+                      <Setter Property="Command" Value="{Binding Command}" />
+                      <Setter Property="CommandParameter" Value="{Binding CommandParameter}" />
+                      <Setter Property="Icon">
+                        <Template>
+                          <Panel IsVisible="{Binding IsTag}" Width="14" Height="14">
+                            <Ellipse Classes="tagSwatch" c:TagChip.Color="{Binding SwatchColor}" Width="14" Height="14" />
+                            <TextBlock Text="✓" IsVisible="{Binding IsChecked}" Foreground="White" FontSize="11" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                          </Panel>
+                        </Template>
+                      </Setter>
+                    </Style>
+                  </MenuItem.Styles>
+                </MenuItem>
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+          <Button x:Name="SelectionMoreButton" Classes="selectionAction" Content="Ещё" IsEnabled="{Binding HasCheckedBases}">
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                <MenuItem Header="Запустить в предприятии" Command="{Binding LaunchSelectedEnterpriseCommand}" />
+                <MenuItem Header="Запустить в конфигураторе" Command="{Binding LaunchSelectedDesignerCommand}" />
+                <Separator />
+                <MenuItem Header="Скопировать в личный список" Command="{Binding CopySelectedToPersonalCommand}"
+                          IsEnabled="{Binding CanCopySelectedToPersonal}" />
+                <MenuItem Header="Сменить сервер…" Command="{Binding ChangeSelectedServerCommand}"
+                          IsEnabled="{Binding CanChangeSelectedServer}" />
+                <MenuItem x:Name="SelectionDebuggerTypeMenuItem" Header="Тип отладки 1С…"
+                          Command="{Binding ChangeSelectedDebuggerTypeCommand}"
+                          IsVisible="{Binding IsDebuggerProfileEditingSupported}" />
+                <MenuItem Header="Очистить кэш" Command="{Binding ClearSelectedCacheCommand}"
+                          IsEnabled="{Binding CanClearSelectedCache}" />
+                <MenuItem Header="Очистить метки" Command="{Binding ClearSelectedTagsCommand}"
+                          IsEnabled="{Binding CanClearSelectedTags}" />
+                <Separator />
+                <MenuItem Header="Удалить из списка…" Command="{Binding DeleteSelectedCommand}"
+                          IsEnabled="{Binding CanDeleteSelected}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <Button x:Name="SelectionSelectAllButton" Classes="selectionIcon" Command="{Binding SelectAllBasesCommand}"
+                  ToolTip.Tip="Выбрать все" AutomationProperties.Name="Выбрать все">
+            <c:SelectionActionIcon Width="18" Height="18" Checked="True"
+                                   SheetBrush="{DynamicResource IconViewBrush}"
+                                   CheckBrush="{DynamicResource IconRowEnterpriseBrush}" />
+          </Button>
+          <Button x:Name="SelectionClearButton" Classes="selectionIcon" Command="{Binding ClearMultiSelectionCommand}"
+                  IsEnabled="{Binding HasCheckedBases}"
+                  ToolTip.Tip="Снять выделение" AutomationProperties.Name="Снять">
+            <c:SelectionActionIcon Width="18" Height="18"
+                                   SheetBrush="{DynamicResource IconViewBrush}"
+                                   CheckBrush="{DynamicResource IconRowEnterpriseBrush}" />
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
     <Border x:Name="ColumnHeadersBand" DockPanel.Dock="Top">
-    <Grid x:Name="ColumnHeaders" ColumnDefinitions="*,Auto,Auto,Auto" Classes.tree="{Binding ShowTree}"
-          Classes.twoLine="{Binding TwoLineRows}">
+    <DockPanel>
+      <Button x:Name="SelectionModeButton" DockPanel.Dock="Left" Classes="selectionModeToggle"
+              Classes.checked="{Binding IsSelectionMode}" Command="{Binding ToggleSelectionModeCommand}"
+              ToolTip.Tip="Режим выбора: Ctrl+щелчок — отметить, Shift+щелчок — диапазон, Esc — выйти"
+              AutomationProperties.Name="Режим выбора">
+        <c:SelectionModeIcon Width="18" Height="18" Active="{Binding IsSelectionMode}"
+                             SheetBrush="{DynamicResource IconViewBrush}"
+                             CheckBrush="{DynamicResource IconRowEnterpriseBrush}" />
+      </Button>
+      <Grid x:Name="ColumnHeaders" ColumnDefinitions="*,Auto,Auto,Auto" Classes.tree="{Binding ShowTree}"
+            Classes.twoLine="{Binding TwoLineRows}">
       <!-- В дереве заголовок переключает порядок: по наименованию (стрелка) или свой. -->
       <Button x:Name="SortByNameButton" Classes="columnHeader" Command="{Binding ToggleSortCommand}"
               IsHitTestVisible="{Binding ShowTree}" ToolTip.Tip="{Binding SortToolTip}" HorizontalAlignment="Left">
@@ -1194,12 +1766,35 @@
       <Border x:Name="PlatformColumnGrip" Grid.Column="1" Classes="columnGrip" Tag="{x:Static vm:ListColumn.Platform}"><Border /></Border>
       <Border x:Name="ModeColumnGrip" Grid.Column="2" Classes="columnGrip" Tag="{x:Static vm:ListColumn.Mode}"><Border /></Border>
       <Border x:Name="LastLaunchColumnGrip" Grid.Column="3" Classes="columnGrip" Tag="{x:Static vm:ListColumn.LastLaunch}"><Border /></Border>
-    </Grid>
+      </Grid>
+    </DockPanel>
     </Border>
 
     <Panel>
       <Panel.ContextMenu>
         <ContextMenu>
+          <MenuItem x:Name="CheckedMenu" Header="Выбранные базы" IsVisible="{Binding HasCheckedBases}">
+            <MenuItem.Icon><c:ToolIcon Classes="menuIcon" Brush="{DynamicResource IconSettingsBrush}" Data="M 2,8 L 6,12 L 14,3" /></MenuItem.Icon>
+            <MenuItem Header="Запустить" Command="{Binding LaunchSelectedDefaultCommand}" />
+            <MenuItem Header="Запустить в предприятии" Command="{Binding LaunchSelectedEnterpriseCommand}" />
+            <MenuItem Header="Запустить в конфигураторе" Command="{Binding LaunchSelectedDesignerCommand}" />
+            <Separator />
+            <MenuItem Header="{Binding SelectionFavoriteText}" Command="{Binding ToggleSelectedFavoriteCommand}" />
+            <MenuItem Header="Очистить метки" Command="{Binding ClearSelectedTagsCommand}" IsEnabled="{Binding CanClearSelectedTags}" />
+            <MenuItem Header="Скопировать в личный список" Command="{Binding CopySelectedToPersonalCommand}"
+                      IsEnabled="{Binding CanCopySelectedToPersonal}" />
+            <MenuItem Header="Сменить сервер…" Command="{Binding ChangeSelectedServerCommand}"
+                      IsEnabled="{Binding CanChangeSelectedServer}" />
+            <MenuItem x:Name="CheckedDebuggerTypeMenuItem" Header="Тип отладки 1С…"
+                      Command="{Binding ChangeSelectedDebuggerTypeCommand}"
+                      IsVisible="{Binding IsDebuggerProfileEditingSupported}" />
+            <MenuItem Header="Очистить кэш" Command="{Binding ClearSelectedCacheCommand}"
+                      IsEnabled="{Binding CanClearSelectedCache}" />
+            <Separator />
+            <MenuItem Header="Удалить из списка…" Command="{Binding DeleteSelectedCommand}"
+                      IsEnabled="{Binding CanDeleteSelected}" />
+          </MenuItem>
+          <Separator IsVisible="{Binding HasCheckedBases}" />
           <!-- Проект 1C:EDT или база, связанная с проектом. -->
           <MenuItem x:Name="OpenInEdtMenuItem" Header="Открыть в 1C:EDT" Command="{Binding OpenInEdtCommand}" IsVisible="{Binding ShowOpenInEdtMenu}">
             <MenuItem.Icon>
@@ -1223,6 +1818,11 @@
           <MenuItem Header="Изменить…" Command="{Binding EditCommand}" InputGesture="{Binding HotKeys.Edit}">
             <MenuItem.Icon><c:ToolIcon Classes="menuIcon" Brush="{DynamicResource IconSettingsBrush}" Data="{StaticResource EditIconGeometry}" /></MenuItem.Icon>
           </MenuItem>
+          <MenuItem Header="Сменить сервер…" Command="{Binding ChangeServerForBaseCommand}" CommandParameter="{Binding SelectedInfoBase}"
+                    IsVisible="{Binding CanChangeSelectedBaseServer}" />
+          <MenuItem x:Name="BaseDebuggerTypeMenuItem" Header="Тип отладки 1С…"
+                    Command="{Binding ChangeDebuggerTypeForBaseCommand}" CommandParameter="{Binding SelectedInfoBase}"
+                    IsVisible="{Binding IsDebuggerProfileEditingSupported}" />
           <!-- Скрыт: правка как текст в этом меню лишняя (команда осталась). -->
           <MenuItem Header="Изменить как текст…" Command="{Binding EditAsTextCommand}" IsVisible="False" />
           <MenuItem Header="Удалить" Command="{Binding DeleteCommand}" InputGesture="{Binding HotKeys.Delete}">
@@ -1315,6 +1915,21 @@
           <MenuItem x:Name="ExportSelectionJsonMenuItem" Header="Сохранить в файл JSON…" Command="{Binding ExportSelectionJsonCommand}">
             <MenuItem.Icon><c:ToolIcon Classes="menuIcon" Brush="{DynamicResource IconViewBrush}" Data="{StaticResource SaveFileIconGeometry}" /></MenuItem.Icon>
           </MenuItem>
+          <Separator />
+          <!-- Управление списком: редко используемые команды, поэтому в контекстном меню, а не на панели. -->
+          <MenuItem x:Name="ViewMenu" Header="Вид">
+            <MenuItem.Icon><c:ToolIcon Classes="menuIcon" Brush="{DynamicResource IconViewBrush}"
+                                        Data="M 1,2.5 L 11,2.5 M 3,2.5 L 3,13 M 3,7.75 L 6,7.75 M 3,13 L 6,13 M 8,7.75 L 15,7.75 M 8,13 L 15,13" /></MenuItem.Icon>
+            <MenuItem x:Name="ViewTreeMenuItem" Header="Дерево" Command="{Binding SetTreeViewCommand}" IsEnabled="{Binding CanSwitchTreeView}">
+              <MenuItem.Icon><c:ToolIcon Classes="menuIcon" Data="M 2.5,8.5 L 6.5,12.5 L 13.5,4" IsVisible="{Binding IsTreeViewActive}" /></MenuItem.Icon>
+            </MenuItem>
+            <MenuItem x:Name="ViewListMenuItem" Header="Список" Command="{Binding SetListViewCommand}" IsEnabled="{Binding IsAllBasesMode}">
+              <MenuItem.Icon><c:ToolIcon Classes="menuIcon" Data="M 2.5,8.5 L 6.5,12.5 L 13.5,4" IsVisible="{Binding IsListViewActive}" /></MenuItem.Icon>
+            </MenuItem>
+            <Separator />
+            <MenuItem x:Name="ExpandAllMenuItem" Header="Развернуть все папки" Command="{Binding ExpandAllCommand}" IsEnabled="{Binding ShowTree}" />
+            <MenuItem x:Name="CollapseAllMenuItem" Header="Свернуть все папки" Command="{Binding CollapseAllCommand}" IsEnabled="{Binding ShowTree}" />
+          </MenuItem>
         </ContextMenu>
       </Panel.ContextMenu>
 
@@ -1389,6 +2004,11 @@
               <!-- DockPanel, а не StackPanel: имя получает оставшуюся ширину и обрезается, не наезжая на колонки. -->
               <DockPanel>
                 <!-- Кнопки запуска — в колонке наименования, у её правого края; имя обрезается перед ними. -->
+                <Border DockPanel.Dock="Left" Width="24"
+                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSelectionModeOff}" />
+                <CheckBox DockPanel.Dock="Left" Classes="rowCheck" IsChecked="{Binding Base.IsMultiSelected, Mode=TwoWay}"
+                          IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSelectionMode}"
+                          ToolTip.Tip="Отметить для массовых действий" />
                 <Panel Classes="rowLaunchCell"
                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ShowRowLaunchButtons}">
                   <StackPanel Classes="rowLaunch" Orientation="Horizontal" Spacing="2">
@@ -1418,13 +2038,20 @@
                     <c:ToolIcon Data="{StaticResource EnterpriseIconGeometry}" SolidData="{StaticResource EnterpriseIconGeometry}" />
                   </Button>
                 </Panel>
-                <c:ToolIcon DockPanel.Dock="Left" Classes="favStar" IsVisible="{Binding Base.IsFavorite}" Margin="0,0,8,0" />
-                <TextBlock DockPanel.Dock="Left" Text="⚠" IsVisible="{Binding Base.IsUnavailable}" ToolTip.Tip="{Binding Base.AvailabilityText}"
-                           Foreground="#C57C00" Margin="0,0,8,0" />
+                <StackPanel DockPanel.Dock="Left" Classes="rowLeadingIcons" Orientation="Horizontal">
+                  <c:ToolIcon Classes="favStar" IsVisible="{Binding Base.IsFavorite}" Margin="0,0,8,0" />
+                  <TextBlock Text="⚠" IsVisible="{Binding Base.IsUnavailable}" ToolTip.Tip="{Binding Base.AvailabilityText}"
+                             Foreground="#C57C00" Margin="0,0,8,0" />
+                </StackPanel>
                 <Grid DockPanel.Dock="Left" Classes="nameWithDot" ColumnDefinitions="*,Auto">
                   <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Base.NameToolTip}" />
                   <Ellipse Grid.Column="1" Classes="runningDot" IsVisible="{Binding Base.IsRunning}" ToolTip.Tip="{Binding Base.RunningToolTip}" />
                 </Grid>
+                <StackPanel DockPanel.Dock="Left" Classes="rowTrailingIcons" Orientation="Horizontal">
+                  <c:ToolIcon Classes="favStar" IsVisible="{Binding Base.IsFavorite}" Margin="0,0,8,0" />
+                  <TextBlock Text="⚠" IsVisible="{Binding Base.IsUnavailable}" ToolTip.Tip="{Binding Base.AvailabilityText}"
+                             Foreground="#C57C00" Margin="0,0,8,0" />
+                </StackPanel>
                 <!-- Метки — сразу за наименованием (в две строки — во второй); не влезшие целиком не показываются. -->
                 <Panel DockPanel.Dock="Left" Classes="inlineTags">
                   <ItemsControl Classes="rowTags" ItemsSource="{Binding Base.RowTags}" IsVisible="{Binding Base.HasRowTags}" />
@@ -1434,12 +2061,12 @@
                 <TextBlock DockPanel.Dock="Left" Classes="secondary" Text="копия" IsVisible="{Binding Base.IsFromCache}" VerticalAlignment="Center"
                            Margin="0,0,8,0" ToolTip.Tip="{Binding Base.SourceText}" />
               </DockPanel>
-              <TextBlock Grid.Column="1" Classes="cell platform" Text="{Binding Base.PlatformText}" ToolTip.Tip="{Binding Base.PlatformToolTip}"
+              <TextBlock Grid.Column="1" Classes="cell platform" Text="{Binding Base.PlatformText}" ToolTip.Tip="{Binding Base.PlatformToolTip}" PointerPressed="OnPlatformCellPressed"
                          Classes.missing="{Binding Base.IsPlatformMissing}" />
               <TextBlock Grid.Column="2" Classes="cell mode" Text="{Binding Base.ClientShortText}" />
               <TextBlock Grid.Column="3" Classes="cell date" Text="{Binding Base.LastLaunchShortText}" ToolTip.Tip="{Binding Base.LastLaunchToolTip}" />
               <StackPanel Grid.Row="1" Grid.ColumnSpan="4" Classes="rowDetails">
-                <TextBlock Classes="secondary" Text="{Binding Base.PlatformText}" ToolTip.Tip="{Binding Base.PlatformToolTip}"
+                <TextBlock Classes="secondary" Text="{Binding Base.PlatformText}" ToolTip.Tip="{Binding Base.PlatformToolTip}" PointerPressed="OnPlatformCellPressed"
                            Classes.missing="{Binding Base.IsPlatformMissing}" />
                 <TextBlock Classes="secondary" Text="{Binding Base.ClientShortText, StringFormat='·  {0}'}" ToolTip.Tip="Режим запуска" />
                 <TextBlock Classes="secondary" Text="{Binding Base.LastLaunchShortText, StringFormat='·  запуск {0}'}" ToolTip.Tip="{Binding Base.LastLaunchToolTip}"
@@ -1470,6 +2097,11 @@
               <!-- Одна строка: имя и папка; путь к базе — в подсказке к имени (поиск по нему работает). -->
               <DockPanel VerticalAlignment="Center">
                 <!-- Кнопки запуска — в колонке наименования, у её правого края; имя обрезается перед ними. -->
+                <Border DockPanel.Dock="Left" Width="24"
+                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSelectionModeOff}" />
+                <CheckBox DockPanel.Dock="Left" Classes="rowCheck" IsChecked="{Binding Base.IsMultiSelected, Mode=TwoWay}"
+                          IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSelectionMode}"
+                          ToolTip.Tip="Отметить для массовых действий" />
                 <Panel Classes="rowLaunchCell"
                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ShowRowLaunchButtons}">
                   <StackPanel Classes="rowLaunch" Orientation="Horizontal" Spacing="2">
@@ -1499,24 +2131,31 @@
                     <c:ToolIcon Data="{StaticResource EnterpriseIconGeometry}" SolidData="{StaticResource EnterpriseIconGeometry}" />
                   </Button>
                 </Panel>
-                <c:ToolIcon DockPanel.Dock="Left" Classes="favStar" IsVisible="{Binding Base.IsFavorite}" Margin="0,0,6,0" />
-                <TextBlock DockPanel.Dock="Left" Text="⚠" IsVisible="{Binding Base.IsUnavailable}" ToolTip.Tip="{Binding Base.AvailabilityText}"
-                           Foreground="#C57C00" Margin="0,0,6,0" />
+                <StackPanel DockPanel.Dock="Left" Classes="rowLeadingIcons" Orientation="Horizontal">
+                  <c:ToolIcon Classes="favStar" IsVisible="{Binding Base.IsFavorite}" Margin="0,0,6,0" />
+                  <TextBlock Text="⚠" IsVisible="{Binding Base.IsUnavailable}" ToolTip.Tip="{Binding Base.AvailabilityText}"
+                             Foreground="#C57C00" Margin="0,0,6,0" />
+                </StackPanel>
                 <Grid DockPanel.Dock="Left" Classes="nameWithDot" ColumnDefinitions="*,Auto">
                   <c:HighlightTextBlock Segments="{Binding NameSegments}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Base.NameToolTip}" />
                   <Ellipse Grid.Column="1" Classes="runningDot" IsVisible="{Binding Base.IsRunning}" ToolTip.Tip="{Binding Base.RunningToolTip}" />
                 </Grid>
+                <StackPanel DockPanel.Dock="Left" Classes="rowTrailingIcons" Orientation="Horizontal">
+                  <c:ToolIcon Classes="favStar" IsVisible="{Binding Base.IsFavorite}" Margin="0,0,6,0" />
+                  <TextBlock Text="⚠" IsVisible="{Binding Base.IsUnavailable}" ToolTip.Tip="{Binding Base.AvailabilityText}"
+                             Foreground="#C57C00" Margin="0,0,6,0" />
+                </StackPanel>
                 <Panel DockPanel.Dock="Left" Classes="inlineTags">
                   <ItemsControl Classes="rowTags" ItemsSource="{Binding Base.RowTags}" IsVisible="{Binding Base.HasRowTags}" />
                 </Panel>
                 <TextBlock Classes="secondary" Text="{Binding Base.RowFolderText}" IsVisible="{Binding Base.HasRowFolder}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
               </DockPanel>
-              <TextBlock Grid.Column="1" Classes="cell platform" Text="{Binding Base.PlatformText}" ToolTip.Tip="{Binding Base.PlatformToolTip}"
+              <TextBlock Grid.Column="1" Classes="cell platform" Text="{Binding Base.PlatformText}" ToolTip.Tip="{Binding Base.PlatformToolTip}" PointerPressed="OnPlatformCellPressed"
                          Classes.missing="{Binding Base.IsPlatformMissing}" />
               <TextBlock Grid.Column="2" Classes="cell mode" Text="{Binding Base.ClientShortText}" />
               <TextBlock Grid.Column="3" Classes="cell date" Text="{Binding Base.LastLaunchShortText}" ToolTip.Tip="{Binding Base.LastLaunchToolTip}" />
               <StackPanel Grid.Row="1" Grid.ColumnSpan="4" Classes="rowDetails">
-                <TextBlock Classes="secondary" Text="{Binding Base.PlatformText}" ToolTip.Tip="{Binding Base.PlatformToolTip}"
+                <TextBlock Classes="secondary" Text="{Binding Base.PlatformText}" ToolTip.Tip="{Binding Base.PlatformToolTip}" PointerPressed="OnPlatformCellPressed"
                            Classes.missing="{Binding Base.IsPlatformMissing}" />
                 <TextBlock Classes="secondary" Text="{Binding Base.ClientShortText, StringFormat='·  {0}'}" ToolTip.Tip="Режим запуска" />
                 <TextBlock Classes="secondary" Text="{Binding Base.LastLaunchShortText, StringFormat='·  запуск {0}'}" ToolTip.Tip="{Binding Base.LastLaunchToolTip}"
@@ -1563,6 +2202,19 @@
                  IsVisible="{Binding ShowNothingFound}" IsHitTestVisible="False" />
     </Panel>
     </DockPanel>
+
+    <!-- Ошибка запуска — карточка в правом верхнем углу; успешный запуск её не показывает. -->
+    <Border x:Name="ErrorToast" Grid.ColumnSpan="3" Classes="errorToast" IsVisible="{Binding IsErrorToastVisible}"
+            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,16,0" ZIndex="10">
+      <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+        <TextBlock Text="⚠" Foreground="#EF9F27" FontSize="16" Margin="0,0,10,0" VerticalAlignment="Top" />
+        <TextBlock Grid.Column="1" Text="{Binding ErrorToastTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <Button Grid.Column="2" Classes="bare" Content="✕" Command="{Binding DismissErrorToastCommand}" Padding="4,0" Margin="8,0,0,0"
+                ToolTip.Tip="Закрыть" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding ErrorToastDetail}" Classes="secondary"
+                   TextWrapping="Wrap" Margin="0,4,0,0" />
+      </Grid>
+    </Border>
     </Grid>
   </DockPanel>
 </Window>
