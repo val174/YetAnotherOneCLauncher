@@ -89,6 +89,55 @@
       <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
       <Setter Property="BorderThickness" Value="2" />
     </Style>
+    <!-- Карточка пресета: название, подсказка и «Применить». -->
+    <Style Selector="Border.presetCard">
+      <Setter Property="Width" Value="216" />
+      <Setter Property="MinHeight" Value="132" />
+      <Setter Property="Margin" Value="0,0,10,10" />
+      <Setter Property="Padding" Value="12" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
+    </Style>
+    <Style Selector="Border.presetCard.active">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <!-- Карточки страниц настроек: «Данные», «Внешний вид». -->
+    <Style Selector="Border.settingsCard">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="20,14" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style Selector="TextBlock.pageCaption">
+      <Setter Property="FontSize" Value="{StaticResource SmallFontSize}" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.pageTitle">
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,2,0,0" />
+    </Style>
+    <Style Selector="TextBlock.cardTitle">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="Padding" Value="4,2" />
+    </Style>
+    <Style Selector="Border.backupRow">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
   </Window.Styles>
 
   <DockPanel Margin="12">
@@ -104,189 +153,381 @@
 
     <TabControl x:Name="Tabs" TabStripPlacement="Left" Padding="16,0,0,0">
       <!-- Общие: поведение лаунчера. -->
-      <TabItem x:Name="GeneralTab" Header="{Binding GeneralHeader}">
+      <TabItem x:Name="GeneralTab" Header="{Binding GeneralHeader}"
+               ToolTip.Tip="Поведение лаунчера, список баз и обновления.">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-          <StackPanel Margin="0,0,12,0">
-            <TextBlock Classes="fieldLabel" Text="После запуска базы" Margin="0,4,0,4" />
-            <ComboBox x:Name="AfterLaunchBox" ItemsSource="{Binding AfterLaunchNames}" SelectedIndex="{Binding AfterLaunchIndex}"
-                      HorizontalAlignment="Stretch" />
-            <CheckBox x:Name="MinimizeToTrayBox" IsChecked="{Binding MinimizeToTray}" Content="Сворачивать в трей" Margin="0,10,0,0" />
-            <CheckBox x:Name="SingleInstanceBox" IsChecked="{Binding SingleInstance}" Content="Запретить повторный запуск" />
-            <TextBlock Classes="secondary" Margin="28,0,0,0" Text="Действует со следующего запуска лаунчера." />
-            <CheckBox IsChecked="{Binding UseThickClientForFileBases}" Margin="0,6,0,0">
-              <TextBlock TextWrapping="Wrap" Text="Файловые базы с клиентом «Автоматически» открывать в толстом клиенте" />
-            </CheckBox>
-            <CheckBox x:Name="CheckAvailabilityBox" IsChecked="{Binding CheckAvailability}">
-              <TextBlock TextWrapping="Wrap" Text="Проверять доступность баз: каталог файловой базы, сервер 1С, веб-сервер" />
-            </CheckBox>
-            <CheckBox x:Name="ShowEdtProjectsBox" IsChecked="{Binding ShowEdtProjects}">
-              <TextBlock TextWrapping="Wrap" Text="Использовать проекты 1C:EDT (из 1C:EDT Start): группа в списке, поиск, режим «Проекты 1C:EDT», кнопки 1C:EDT у баз" />
-            </CheckBox>
+          <StackPanel Margin="0,0,12,8">
 
-            <!-- Метки баз (то же — «Метки…» в строке меток и в контекстном меню). -->
-            <TextBlock Classes="fieldLabel" Text="Метки баз" Margin="0,16,0,4" />
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Button x:Name="ManageTagsButton" Content="Метки…" Command="{Binding ManageTagsCommand}" />
-              <TextBlock Classes="secondary" Text="Создать, переименовать, удалить метку, выбрать цвет" VerticalAlignment="Center" TextWrapping="Wrap" />
-            </StackPanel>
+            <Border Classes="settingsCard">
+              <StackPanel>
+                <TextBlock Classes="cardTitle" Text="Запуск и окно" />
+                <TextBlock Classes="fieldLabel" Text="После запуска базы" Margin="0,8,0,4" />
+                <ComboBox x:Name="AfterLaunchBox" ItemsSource="{Binding AfterLaunchNames}" SelectedIndex="{Binding AfterLaunchIndex}"
+                          HorizontalAlignment="Stretch" />
+                <CheckBox x:Name="MinimizeToTrayBox" IsChecked="{Binding MinimizeToTray}" Content="Сворачивать в трей" Margin="0,10,0,0" />
+                <CheckBox x:Name="SingleInstanceBox" IsChecked="{Binding SingleInstance}" Content="Запретить повторный запуск" />
+                <TextBlock Classes="secondary" Margin="28,0,0,0" Text="Действует со следующего запуска лаунчера." />
+                <CheckBox IsChecked="{Binding UseThickClientForFileBases}" Margin="0,6,0,0">
+                  <TextBlock TextWrapping="Wrap" Text="Файловые базы с клиентом «Автоматически» открывать в толстом клиенте" />
+                </CheckBox>
+              </StackPanel>
+            </Border>
 
-            <!-- Личный список баз: сохранение в файл JSON и загрузка (то же — в меню ≡ главного окна). -->
-            <TextBlock Classes="fieldLabel" Text="Список информационных баз" Margin="0,16,0,4" />
-            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanExchangeList}">
-              <Button x:Name="SaveListJsonButton" Content="Сохранить в файл JSON…" Command="{Binding SaveListJsonCommand}" />
-              <Button x:Name="LoadListJsonButton" Content="Загрузить из файла JSON…" Command="{Binding LoadListJsonCommand}" />
-              <Button x:Name="RestoreListButton" Content="Восстановить…" Command="{Binding RestoreListJsonCommand}"
-                      ToolTip.Tip="Вернуть список, каким он был до загрузки из файла" />
-            </StackPanel>
-            <TextBlock Classes="secondary" Text="Сохранять вместе со списком:" Margin="0,8,0,0" />
-            <CheckBox x:Name="ExportLaunchParametersBox" IsChecked="{Binding ExportLaunchParameters}" Content="Параметры запуска баз и групп" />
-            <CheckBox x:Name="ExportBaseSettingsBox" IsChecked="{Binding ExportBaseSettings}" Content="Избранное, метки, версии платформы, проекты 1C:EDT" />
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <CheckBox x:Name="ExportUserNamesBox" IsChecked="{Binding ExportUserNames}" Content="Имена пользователей" />
-              <!-- «?»: подсказка при наведении и по щелчку. -->
-              <Button x:Name="UserNamesHelpButton" Content="?" Width="20" Height="20" Padding="0" CornerRadius="10" FontSize="12"
-                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Center"
-                      ToolTip.Tip="Пароли в файл не сохраняются.">
-                <Button.Flyout>
-                  <Flyout Placement="Right">
-                    <TextBlock Text="Пароли в файл не сохраняются." />
-                  </Flyout>
-                </Button.Flyout>
-              </Button>
-            </StackPanel>
+            <Border Classes="settingsCard">
+              <StackPanel>
+                <TextBlock Classes="cardTitle" Text="Список баз" />
+                <CheckBox x:Name="CheckAvailabilityBox" IsChecked="{Binding CheckAvailability}" Margin="0,8,0,0">
+                  <TextBlock TextWrapping="Wrap" Text="Проверять доступность баз: каталог файловой базы, сервер 1С, веб-сервер" />
+                </CheckBox>
+                <CheckBox x:Name="ShowEdtProjectsBox" IsChecked="{Binding ShowEdtProjects}">
+                  <TextBlock TextWrapping="Wrap" Text="Использовать проекты 1C:EDT (из 1C:EDT Start): группа в списке, поиск, режим «Проекты 1C:EDT», кнопки 1C:EDT у баз" />
+                </CheckBox>
+                <TextBlock Classes="fieldLabel" Text="Метки баз" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <Button x:Name="ManageTagsButton" Content="Метки…" Command="{Binding ManageTagsCommand}" />
+                  <TextBlock Classes="secondary" Text="Создать, переименовать, удалить метку, выбрать цвет" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
 
-            <!-- Обновление лаунчера из релизов GitHub (ветка main). -->
-            <TextBlock Classes="fieldLabel" Text="Обновление" Margin="0,16,0,4" />
-            <ComboBox x:Name="UpdateModeBox" ItemsSource="{Binding UpdateModeNames}" SelectedIndex="{Binding UpdateModeIndex}"
-                      HorizontalAlignment="Stretch" />
-            <TextBlock Classes="secondary" Text="{Binding UpdateModeHint}" TextWrapping="Wrap" Margin="0,4,0,0" />
-            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,8,0,0" IsVisible="{Binding CheckForUpdatesCommand, Converter={x:Static ObjectConverters.IsNotNull}}">
-              <Button x:Name="CheckForUpdatesButton" Content="Проверить обновления" Command="{Binding CheckForUpdatesCommand}" />
-              <TextBlock Classes="secondary" Text="{Binding UpdateStatusText}" VerticalAlignment="Center" />
-            </StackPanel>
+            <Border Classes="settingsCard">
+              <StackPanel>
+                <TextBlock Classes="cardTitle" Text="Обновление" />
+                <TextBlock Classes="fieldLabel" Text="Режим проверки обновлений" />
+                <ComboBox x:Name="UpdateModeBox" ItemsSource="{Binding UpdateModeNames}" SelectedIndex="{Binding UpdateModeIndex}"
+                          HorizontalAlignment="Stretch" />
+                <TextBlock Classes="secondary" Text="{Binding UpdateModeHint}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,8,0,0" IsVisible="{Binding CheckForUpdatesCommand, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <Button x:Name="CheckForUpdatesButton" Content="Проверить обновления" Command="{Binding CheckForUpdatesCommand}" />
+                  <TextBlock Classes="secondary" Text="{Binding UpdateStatusText}" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
 
-      <!-- Внешний вид. -->
-      <TabItem x:Name="AppearanceTab" Header="{Binding AppearanceHeader}">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="0,0,12,8">
-          <!-- Тема, стиль значков и место панели команд главного окна (задача #31) — в одну строку. -->
-          <Grid ColumnDefinitions="*,16,*,16,*">
-            <StackPanel>
-              <TextBlock Classes="fieldLabel" Text="Тема" Margin="0,4,0,4" />
-              <ComboBox x:Name="ThemeBox" ItemsSource="{Binding ThemeNames}" SelectedIndex="{Binding ThemeIndex}" HorizontalAlignment="Stretch" />
-            </StackPanel>
-            <StackPanel Grid.Column="2">
-              <TextBlock Classes="fieldLabel" Text="Стиль значков" Margin="0,4,0,4" />
-              <ComboBox x:Name="IconStyleBox" ItemsSource="{Binding IconStyleNames}" SelectedIndex="{Binding IconStyleIndex}"
-                        HorizontalAlignment="Stretch" />
-            </StackPanel>
-            <!-- Сверху — в строке с поиском и кнопками окна; слева — вертикально, со своей кнопкой «скрыть». -->
-            <StackPanel Grid.Column="4">
-              <TextBlock Classes="fieldLabel" Text="Панель команд" Margin="0,4,0,4" />
-              <ComboBox x:Name="ToolbarPlacementBox" ItemsSource="{Binding ToolbarPlacementNames}" SelectedIndex="{Binding ToolbarPlacementIndex}"
-                        HorizontalAlignment="Stretch" ToolTip.Tip="{Binding ToolbarPlacementHint}" />
-            </StackPanel>
-          </Grid>
-          <!-- Оттенки тем: слева — светлой, справа — тёмной; под каждым — как выглядит окно. -->
-          <Grid ColumnDefinitions="*,16,*">
-            <StackPanel>
-              <TextBlock Classes="fieldLabel" Text="Оттенок светлой темы" />
-              <ComboBox x:Name="LightShadeBox" ItemsSource="{Binding LightShadeChoices}" SelectedIndex="{Binding LightShadeIndex}"
-                        HorizontalAlignment="Stretch" ItemTemplate="{StaticResource ShadeItemTemplate}"
-                        ToolTip.Tip="Фон окон и панелей в светлой теме (поля остаются белыми). Применяется сразу после «Сохранить»." />
-              <ContentControl x:Name="LightShadePreview" Content="{Binding LightShadePreview}" ContentTemplate="{StaticResource ShadePreviewTemplate}"
-                              Margin="0,8,0,0" />
-            </StackPanel>
-            <StackPanel Grid.Column="2">
-              <TextBlock Classes="fieldLabel" Text="Оттенок тёмной темы" />
-              <ComboBox x:Name="DarkShadeBox" ItemsSource="{Binding DarkShadeChoices}" SelectedIndex="{Binding DarkShadeIndex}"
-                        HorizontalAlignment="Stretch" ItemTemplate="{StaticResource ShadeItemTemplate}"
-                        ToolTip.Tip="Фон окон и полей в тёмной теме. Применяется сразу после «Сохранить»." />
-              <ContentControl x:Name="DarkShadePreview" Content="{Binding DarkShadePreview}" ContentTemplate="{StaticResource ShadePreviewTemplate}"
-                              Margin="0,8,0,0" />
-            </StackPanel>
-          </Grid>
-          <CheckBox x:Name="ShowDetailsBox" IsChecked="{Binding ShowDetails}" Content="Показывать свойства информационной базы"
-                    Margin="0,12,0,0" />
-          <CheckBox x:Name="ShowSideLaunchButtonsBox" IsChecked="{Binding ShowSideLaunchButtons}"
-                    Content="Кнопки запуска 1С справа от списка баз" />
-          <CheckBox x:Name="ShowRowLaunchButtonsBox" IsChecked="{Binding ShowRowLaunchButtons}"
-                    Content="Кнопки запуска 1С в строках списка баз" />
-          <StackPanel Margin="28,2,0,0" Spacing="4" IsEnabled="{Binding ShowRowLaunchButtons}">
-            <ComboBox x:Name="RowLaunchPlacementBox" ItemsSource="{Binding RowLaunchPlacementNames}"
-                      SelectedIndex="{Binding RowLaunchPlacementIndex}" HorizontalAlignment="Stretch"
-                      ToolTip.Tip="Где в строке стоят кнопки запуска" />
-            <TextBlock Classes="secondary" Text="{Binding RowLaunchHint}" />
-          </StackPanel>
-          <CheckBox x:Name="HighlightRunningBox" IsChecked="{Binding HighlightRunning}" Margin="0,6,0,0"
-                    Content="Подсвечивать запущенные базы" />
-          <TextBlock Classes="secondary" Margin="28,0,0,0"
-                     Text="Зелёная точка справа от наименования у баз, открытых в 1С: из лаунчера, стартером 1С или ярлыком." />
-          <CheckBox x:Name="TwoLineRowsBox" IsChecked="{Binding TwoLineRows}" Margin="0,6,0,0"
-                    Content="Список баз в две строки" />
-          <TextBlock Classes="secondary" Margin="28,0,0,0"
-                     Text="В первой строке — наименование базы и кнопки запуска, во второй — платформа, режим запуска и последний запуск." />
-          <TextBlock Classes="fieldLabel" Text="Чередование цвета строк" />
-          <ComboBox x:Name="RowStripesBox" ItemsSource="{Binding RowStripesNames}" SelectedIndex="{Binding RowStripesIndex}"
-                    HorizontalAlignment="Stretch" ToolTip.Tip="Каждая вторая строка списка баз — на лёгкой подложке" />
-        </StackPanel>
-        </ScrollViewer>
-      </TabItem>
+      <!-- Внешний вид: два подраздела — оформление и пресеты. -->
+      <TabItem x:Name="AppearanceTab" Header="{Binding AppearanceHeader}"
+               ToolTip.Tip="Оформление и пресеты окна. Любой переключатель в «Оформлении» переводит пресет в «Свой».">
+        <DockPanel Margin="0,0,12,8">
+          <TabControl x:Name="AppearanceTabs">
+            <TabItem x:Name="DesignSubTab" Header="Оформление">
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,8,0,8">
+                  <Border Classes="settingsCard">
+                    <StackPanel>
+                      <TextBlock Classes="cardTitle" Text="Тема и цвета" />
+                      <Grid ColumnDefinitions="*,16,*,16,*" Margin="0,6,0,0">
+                        <StackPanel>
+                          <TextBlock Classes="fieldLabel" Text="Тема" Margin="0,4,0,4" />
+                          <ComboBox x:Name="ThemeBox" ItemsSource="{Binding ThemeNames}" SelectedIndex="{Binding ThemeIndex}" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                          <TextBlock Classes="fieldLabel" Text="Стиль значков" Margin="0,4,0,4" />
+                          <ComboBox x:Name="IconStyleBox" ItemsSource="{Binding IconStyleNames}" SelectedIndex="{Binding IconStyleIndex}"
+                                    HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                          <TextBlock Classes="fieldLabel" Text="Панель команд" Margin="0,4,0,4" />
+                          <ComboBox x:Name="ToolbarPlacementBox" ItemsSource="{Binding ToolbarPlacementNames}" SelectedIndex="{Binding ToolbarPlacementIndex}"
+                                    HorizontalAlignment="Stretch" ToolTip.Tip="{Binding ToolbarPlacementHint}" />
+                        </StackPanel>
+                      </Grid>
+                      <Grid ColumnDefinitions="*,16,*" Margin="0,4,0,0">
+                        <StackPanel>
+                          <TextBlock Classes="fieldLabel" Text="Оттенок светлой темы" />
+                          <ComboBox x:Name="LightShadeBox" ItemsSource="{Binding LightShadeChoices}" SelectedIndex="{Binding LightShadeIndex}"
+                                    HorizontalAlignment="Stretch" ItemTemplate="{StaticResource ShadeItemTemplate}"
+                                    ToolTip.Tip="Фон окон и панелей в светлой теме (поля остаются белыми). Применяется после «Сохранить»." />
+                          <ContentControl x:Name="LightShadePreview" Content="{Binding LightShadePreview}" ContentTemplate="{StaticResource ShadePreviewTemplate}"
+                                          Margin="0,8,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                          <TextBlock Classes="fieldLabel" Text="Оттенок тёмной темы" />
+                          <ComboBox x:Name="DarkShadeBox" ItemsSource="{Binding DarkShadeChoices}" SelectedIndex="{Binding DarkShadeIndex}"
+                                    HorizontalAlignment="Stretch" ItemTemplate="{StaticResource ShadeItemTemplate}"
+                                    ToolTip.Tip="Фон окон и полей в тёмной теме. Применяется после «Сохранить»." />
+                          <ContentControl x:Name="DarkShadePreview" Content="{Binding DarkShadePreview}" ContentTemplate="{StaticResource ShadePreviewTemplate}"
+                                          Margin="0,8,0,0" />
+                        </StackPanel>
+                      </Grid>
+                    </StackPanel>
+                  </Border>
 
-      <!-- Горячие клавиши. -->
-      <TabItem x:Name="HotKeysTab" Header="{Binding HotKeysHeader}">
-        <DockPanel Margin="0,0,4,0">
-          <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,10,8,0">
-            <TextBlock Classes="secondary" VerticalAlignment="Center"
-                       Text="Всегда работают: Enter и двойной щелчок — запуск, Esc — очистить поиск, Ins в списке — новая база." />
-            <Button x:Name="ResetAllHotKeysButton" Grid.Column="1" Content="Всё по умолчанию" Command="{Binding ResetAllHotKeysCommand}"
-                    Margin="12,0,0,0" />
-          </Grid>
-          <TextBlock DockPanel.Dock="Top" Classes="secondary" Margin="0,4,0,8"
-                     Text="Щёлкните сочетание и нажмите новое. Esc — отменить ввод." />
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl x:Name="HotKeyList" ItemsSource="{Binding HotKeyRows}" Margin="0,0,12,0">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="vm:HotKeyRowViewModel">
-                  <StackPanel Margin="0,0,0,6">
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-                      <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                      <Button Grid.Column="1" Classes="hotKey" Classes.capturing="{Binding IsCapturing}" Content="{Binding GestureText}"
-                              Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).StartCaptureCommand}"
-                              CommandParameter="{Binding}" ToolTip.Tip="Щёлкните и нажмите новое сочетание" />
-                      <Button Grid.Column="2" Classes="rowIcon" Margin="6,0,0,0" IsEnabled="{Binding !IsDefault}"
-                              Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).ResetHotKeyCommand}"
-                              CommandParameter="{Binding}" ToolTip.Tip="{Binding DefaultText}">
-                        <!-- Стрелка по кругу: вернуть по умолчанию. -->
-                        <c:ToolIcon Classes="buttonIcon" Data="M 13.5,8 A 5.5,5.5 0 1 1 11.9,4.1 M 12.4,1.2 L 12.4,4.6 L 9,4.6" />
-                      </Button>
-                      <Button Grid.Column="3" Classes="rowIcon" Margin="6,0,0,0"
-                              Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).ClearHotKeyCommand}"
-                              CommandParameter="{Binding}" ToolTip.Tip="Снять сочетание">
-                        <c:ToolIcon Classes="buttonIcon" Data="M 4,4 L 12,12 M 12,4 L 4,12" />
-                      </Button>
-                    </Grid>
-                    <TextBlock Classes="error" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" HorizontalAlignment="Right" />
+                  <Border Classes="settingsCard">
+                    <StackPanel>
+                      <TextBlock Classes="cardTitle" Text="Панель и строки" />
+                      <CheckBox x:Name="ShowDetailsBox" IsChecked="{Binding ShowDetails}" Content="Показывать свойства информационной базы" Margin="0,8,0,0" />
+                      <CheckBox x:Name="ShowSideLaunchButtonsBox" IsChecked="{Binding ShowSideLaunchButtons}"
+                                Content="Кнопка запуска справа в панели свойств" />
+                      <CheckBox x:Name="ShowRowLaunchButtonsBox" IsChecked="{Binding ShowRowLaunchButtons}"
+                                Content="Кнопки запуска 1С в строках списка баз" />
+                      <StackPanel Margin="28,2,0,0" Spacing="4" IsEnabled="{Binding ShowRowLaunchButtons}">
+                        <ComboBox x:Name="RowLaunchPlacementBox" ItemsSource="{Binding RowLaunchPlacementNames}"
+                                  SelectedIndex="{Binding RowLaunchPlacementIndex}" HorizontalAlignment="Stretch"
+                                  ToolTip.Tip="Где в строке стоят кнопки запуска" />
+                        <TextBlock Classes="secondary" Text="{Binding RowLaunchHint}" />
+                      </StackPanel>
+                      <CheckBox x:Name="HighlightRunningBox" IsChecked="{Binding HighlightRunning}" Margin="0,6,0,0"
+                                Content="Подсвечивать запущенные базы" />
+                      <TextBlock Classes="secondary" Margin="28,0,0,0"
+                                 Text="Зелёная точка справа от наименования у баз, открытых в 1С: из лаунчера, стартером 1С или ярлыком." />
+                      <CheckBox x:Name="TwoLineRowsBox" IsChecked="{Binding TwoLineRows}" Margin="0,6,0,0"
+                                Content="Список баз в две строки" />
+                      <TextBlock Classes="secondary" Margin="28,0,0,0"
+                                 Text="В первой строке — наименование базы и кнопки запуска, во второй — платформа, режим запуска и последний запуск." />
+                      <TextBlock Classes="fieldLabel" Text="Чередование цвета строк" />
+                      <ComboBox x:Name="RowStripesBox" ItemsSource="{Binding RowStripesNames}" SelectedIndex="{Binding RowStripesIndex}"
+                                HorizontalAlignment="Stretch" ToolTip.Tip="Каждая вторая строка списка баз — на лёгкой подложке" />
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="PresetsSubTab" Header="Пресеты">
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,8,0,8">
+                  <TextBlock Classes="secondary" TextWrapping="Wrap"
+                             Text="«Рабочее место» — по умолчанию для новых пользователей. «Применить» меняет черновик; сохранит его кнопка «Сохранить»." />
+                  <ItemsControl x:Name="PresetsList" ItemsSource="{Binding PresetCards}" Margin="0,8,0,0">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PresetCardViewModel">
+                        <Border Classes="presetCard" Classes.active="{Binding IsActive}">
+                          <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                              <Border Grid.Column="1" IsVisible="{Binding IsActive}" CornerRadius="8" Padding="6,1"
+                                      Background="{DynamicResource SystemControlHighlightAccentBrush}" VerticalAlignment="Center">
+                                <TextBlock Text="ВЫБРАН" FontSize="9" FontWeight="SemiBold" Foreground="White" />
+                              </Border>
+                            </Grid>
+                            <TextBlock Text="{Binding Hint}" Classes="secondary" TextWrapping="Wrap" FontSize="11" MinHeight="28" />
+                            <Border Height="104" Background="{DynamicResource SystemControlBackgroundBaseLowBrush}" CornerRadius="5" Padding="8" ClipToBounds="True">
+                              <Grid RowDefinitions="Auto,*" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" RowSpacing="6">
+                                <Border Grid.ColumnSpan="3" Height="9" CornerRadius="2" IsVisible="{Binding IsTopToolbar}"
+                                        Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                                <StackPanel Grid.Row="1" Spacing="3" Width="18" VerticalAlignment="Top" IsVisible="{Binding IsLeftToolbar}">
+                                  <Border Height="7" CornerRadius="2" Background="{DynamicResource SystemControlHighlightAccentBrush}" />
+                                  <Border Height="7" CornerRadius="2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                                  <Border Height="7" CornerRadius="2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                  <Border Height="12" CornerRadius="3" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                                  <Border Height="5" CornerRadius="2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                                  <Border Height="5" CornerRadius="2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                                  <Border Height="5" CornerRadius="2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                                  <Border Height="5" CornerRadius="2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                                </StackPanel>
+                                <Border Grid.Row="1" Grid.Column="2" Width="52" CornerRadius="4" Padding="4" IsVisible="{Binding ShowDetails}"
+                                        Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+                                  <StackPanel Spacing="3">
+                                    <Border Height="4" CornerRadius="2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                                    <Border Height="4" CornerRadius="2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                                    <Border Height="4" CornerRadius="2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                                    <Border Height="4" CornerRadius="2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                                  </StackPanel>
+                                </Border>
+                              </Grid>
+                            </Border>
+                            <Button Classes="presetApply" Classes.accent="{Binding IsActive}" Content="{Binding ApplyText}"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="12"
+                                    Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).ApplyPresetCommand}"
+                                    CommandParameter="{Binding Preset}" />
+                            <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding CanEdit}">
+                              <Button Classes="link bare" Content="Изменить" FontSize="11"
+                                      Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).RenamePresetCommand}"
+                                      CommandParameter="{Binding Preset}" />
+                              <Button Classes="link bare" Content="Удалить" FontSize="11"
+                                      Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).DeletePresetCommand}"
+                                      CommandParameter="{Binding Preset}" />
+                            </StackPanel>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Сохранить текущий вид…" Command="{Binding SavePresetAsCommand}" />
+                    <Button Content="Загрузить из файла…" Command="{Binding ImportPresetCommand}" />
+                    <Button Content="Выгрузить…" Command="{Binding ExportPresetCommand}" />
                   </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
+                </StackPanel>
+              </ScrollViewer>
+            </TabItem>
+
+          </TabControl>
         </DockPanel>
+      </TabItem>
+      <!-- Горячие клавиши. -->
+      <TabItem x:Name="HotKeysTab" Header="{Binding HotKeysHeader}"
+               ToolTip.Tip="Щёлкните сочетание и нажмите новое. Esc — отменить ввод.">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="0,0,12,8">
+            <Border Classes="settingsCard">
+              <StackPanel>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="cardTitle" Text="Команды" />
+                  <Button x:Name="ResetAllHotKeysButton" Grid.Column="1" Content="Всё по умолчанию" Command="{Binding ResetAllHotKeysCommand}" />
+                </Grid>
+                <ItemsControl x:Name="HotKeyList" ItemsSource="{Binding HotKeyRows}" Margin="0,8,0,0">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:HotKeyRowViewModel">
+                      <Border Classes="backupRow">
+                        <StackPanel>
+                          <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <Button Grid.Column="1" Classes="hotKey" Classes.capturing="{Binding IsCapturing}" Content="{Binding GestureText}"
+                                    Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).StartCaptureCommand}"
+                                    CommandParameter="{Binding}" ToolTip.Tip="Щёлкните и нажмите новое сочетание" />
+                            <Button Grid.Column="2" Classes="rowIcon" Margin="6,0,0,0" IsEnabled="{Binding !IsDefault}"
+                                    Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).ResetHotKeyCommand}"
+                                    CommandParameter="{Binding}" ToolTip.Tip="{Binding DefaultText}">
+                              <c:ToolIcon Classes="buttonIcon" Data="M 13.5,8 A 5.5,5.5 0 1 1 11.9,4.1 M 12.4,1.2 L 12.4,4.6 L 9,4.6" />
+                            </Button>
+                            <Button Grid.Column="3" Classes="rowIcon" Margin="6,0,0,0"
+                                    Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).ClearHotKeyCommand}"
+                                    CommandParameter="{Binding}" ToolTip.Tip="Снять сочетание">
+                              <c:ToolIcon Classes="buttonIcon" Data="M 4,4 L 12,12 M 12,4 L 4,12" />
+                            </Button>
+                          </Grid>
+                          <TextBlock Classes="error" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" HorizontalAlignment="Right" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="secondary" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
+                           Text="Всегда работают: Enter и двойной щелчок — запуск, Esc — очистить поиск, Ins в списке — новая база." />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
       </TabItem>
 
       <!-- Шаблоны параметров: встроенные и свои; сохраняются вместе с остальными настройками. -->
-      <TabItem x:Name="TemplatesTab" Header="{Binding TemplatesHeader}">
-        <app:ParameterTemplatesView x:Name="TemplatesView" DataContext="{Binding Templates}" Margin="0,4,4,0" />
+      <TabItem x:Name="TemplatesTab" Header="{Binding TemplatesHeader}"
+               ToolTip.Tip="Встроенные и свои шаблоны для запуска с параметрами.">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="0,0,12,8">
+            <Border Classes="settingsCard">
+              <app:ParameterTemplatesView x:Name="TemplatesView" DataContext="{Binding Templates}" Margin="0,8,0,0" />
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
       </TabItem>
 
       <!-- Средства администрирования: таблица «Инструменты» — веб-сервисы и программы со значками. -->
-      <TabItem x:Name="AdminToolsTab" Header="{Binding AdminToolsHeader}">
-        <app:AdminToolsView x:Name="AdminToolsView" DataContext="{Binding AdminTools}" Margin="0,4,4,0" />
+      <TabItem x:Name="AdminToolsTab" Header="{Binding AdminToolsHeader}"
+               ToolTip.Tip="Веб-сервисы и программы: командная строка, значки и порядок.">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="0,0,12,8">
+            <Border Classes="settingsCard">
+              <app:AdminToolsView x:Name="AdminToolsView" DataContext="{Binding AdminTools}" Margin="0,8,0,0" />
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Данные: резервные копии настроек, списка и значков инструментов. -->
+      <TabItem x:Name="DataTab" Header="{Binding DataHeader}"
+               ToolTip.Tip="Резервные копии: настройки интерфейса и пресеты, список баз и средства администрирования. Пароли не включаются никогда.">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="0,0,12,8">
+
+            <Border Classes="settingsCard">
+              <StackPanel>
+                <TextBlock Classes="cardTitle" Text="Создать копию" />
+                <TextBlock Classes="secondary" Text="Что включить в архив" Margin="0,6,0,4" />
+                <CheckBox IsChecked="True" IsHitTestVisible="False" Focusable="False">
+                  <TextBlock Text="Настройки интерфейса, пресеты, метки, горячие клавиши" TextWrapping="Wrap" />
+                </CheckBox>
+                <CheckBox IsChecked="{Binding Backups.IncludePersonalList}" Content="Список баз — личный ibases.v8i" />
+                <CheckBox IsChecked="{Binding Backups.IncludeAdminIcons}" Content="Средства администрирования и их значки" />
+                <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
+                  <Button Classes="accent" Content="Создать копию…" Command="{Binding Backups.CreateBackupCommand}" />
+                  <Button Classes="link bare" Content="Открыть папку копий" Command="{Binding Backups.OpenFolderCommand}" />
+                </StackPanel>
+                <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{Binding Backups.StatusText}"
+                           IsVisible="{Binding Backups.HasStatus}" Margin="0,8,0,0" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="settingsCard">
+              <StackPanel>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="cardTitle" Text="Восстановить" />
+                  <Button Grid.Column="1" Classes="link bare" Content="Из файла…"
+                          Command="{Binding Backups.RestoreFileCommand}" />
+                </Grid>
+                <Expander x:Name="BackupsExpander" IsExpanded="False" Margin="0,8,0,0" HorizontalAlignment="Stretch">
+                  <Expander.Header>
+                    <TextBlock Text="{Binding Backups.Header}" />
+                  </Expander.Header>
+                  <StackPanel>
+                    <TextBlock Classes="secondary" Text="Копий пока нет. Создайте копию или выберите файл."
+                               IsVisible="{Binding Backups.IsEmpty}" Margin="0,4,0,0" />
+                    <ItemsControl x:Name="BackupsList" ItemsSource="{Binding Backups.Items}" Margin="0,6,0,0">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:BackupItemViewModel">
+                          <Border Classes="backupRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                              <StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                  <TextBlock Text="{Binding When}" FontWeight="SemiBold" />
+                                  <TextBlock Text="{Binding SizeText}" Classes="secondary" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding What}" Classes="secondary" FontSize="11" TextWrapping="Wrap" />
+                              </StackPanel>
+                              <Button Grid.Column="1" Classes="link bare" Content="Восстановить"
+                                      Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).Backups.RestoreItemCommand}"
+                                      CommandParameter="{Binding}" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Expander>
+                <TextBlock Classes="secondary" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap"
+                           Text="Перед восстановлением текущие настройки и список сохраняются в копию автоматически." />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="settingsCard">
+              <StackPanel>
+                <TextBlock Classes="cardTitle" Text="Автоматически" />
+                <StackPanel Orientation="Horizontal" Spacing="18" Margin="0,8,0,0">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="secondary" VerticalAlignment="Center" Text="Перед восстановлением" />
+                    <ToggleSwitch x:Name="BeforeRestoreSwitch" IsChecked="{Binding Backups.BeforeRestore}" OnContent="{x:Null}" OffContent="{x:Null}" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="secondary" VerticalAlignment="Center" Text="Раз в неделю" />
+                    <ToggleSwitch IsChecked="{Binding Backups.Weekly}" OnContent="{x:Null}" OffContent="{x:Null}" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="secondary" VerticalAlignment="Center" Text="Хранить копий:" />
+                    <ComboBox ItemsSource="{Binding Backups.KeepChoices}" SelectedItem="{Binding Backups.KeepCount}" Width="80" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <TextBlock Classes="secondary" FontSize="11" TextWrapping="Wrap"
+                       Text="Архив: .yaocl-backup.zip · manifest.json с SHA-256 файлов · пароли ОС в архив не попадают." />
+          </StackPanel>
+        </ScrollViewer>
       </TabItem>
     </TabControl>
   </DockPanel>
 </Window>
+
+
+
+

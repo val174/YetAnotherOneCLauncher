@@ -90,6 +90,28 @@ public class PersonalListEditorTests
     }
 
     [Fact]
+    public void Changing_server_keeps_ref_and_extra_connection_keys()
+    {
+        var document = V8iDocument.Parse("[A]\r\nConnect=Srvr=\"old:1541\";Ref=\"buh\";wsn=\"user\";\r\nID=1\r\n");
+        var target = new InfoBase(document.Sections[0], Personal);
+
+        PersonalListEditor.SetServer(document, EntryRef.Of(target), "new:1542");
+
+        Assert.Equal("Srvr=\"new:1542\";Ref=\"buh\";wsn=\"user\";", document.Sections[0].Get("Connect"));
+    }
+
+    [Fact]
+    public void Changing_server_rejects_empty_and_non_server_bases()
+    {
+        var document = Sample();
+        var file = Base(document, "Тест", "File");
+
+        Assert.Throws<ArgumentException>(() => PersonalListEditor.SetServer(document, EntryRef.Of(file), "srv"));
+        var server = document.Sections.Single(s => s.Name == "Бухгалтерия");
+        Assert.Throws<ArgumentException>(() => PersonalListEditor.SetServer(document, EntryRef.Of(new InfoBase(server, Personal)), " "));
+    }
+
+    [Fact]
     public void Moving_to_another_folder_puts_base_last_there()
     {
         var document = Sample();

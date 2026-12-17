@@ -46,20 +46,20 @@ public sealed record ShadePalette(int Value, string Name, bool IsDark, Color Reg
 }
 
 /// <summary>
-/// Оттенки светлой и тёмной темы и их применение: Fluent получает палитры (кроме «Белого» и «Чёрного» — там стандартные).
+/// Оттенки светлой и тёмной темы и их применение: Fluent получает палитры (кроме «Чёрного» — там стандартная).
 /// </summary>
 public static class ThemeShades
 {
-    // Оттенки, которые сейчас в теме Fluent; тема из разметки (при запуске) — стандартная: «Белый» и «Чёрный».
-    private static (LightShade Light, DarkShade Dark) _applied = (LightShade.White, DarkShade.Black);
+    // Какие оттенки уже применены; после запуска тема из разметки ещё не содержит наших палитр.
+    private static (LightShade Light, DarkShade Dark)? _applied;
 
     /// <summary>Оттенки светлой темы в порядке <see cref="LightShade"/>: так они идут в настройках.</summary>
     public static IReadOnlyList<ShadePalette> Light { get; } =
     [
-        new((int)LightShade.White, "Белый", false, Color.Parse("#FFFFFF"), Color.Parse("#F2F2F2"), Color.Parse("#E6E6E6"), Color.Parse("#F2F2F2"), Color.Parse("#CCCCCC")),
-        new((int)LightShade.Warm, "Тёплый", false, Color.Parse("#F7F5EF"), Color.Parse("#EFECE3"), Color.Parse("#E8E5DA"), Color.Parse("#F1EEE6"), Color.Parse("#D6D2C4")),
-        new((int)LightShade.Gray, "Светло-серый", false, Color.Parse("#F3F3F3"), Color.Parse("#EBEBEB"), Color.Parse("#E3E3E3"), Color.Parse("#EDEDED"), Color.Parse("#CFCFCF")),
-        new((int)LightShade.Cool, "Голубоватый", false, Color.Parse("#F2F5F9"), Color.Parse("#E9EEF4"), Color.Parse("#E1E7EF"), Color.Parse("#EBF0F6"), Color.Parse("#CBD5E1")),
+        new((int)LightShade.White, "Белый", false, Color.Parse("#FFFFFF"), Color.Parse("#EEF0F3"), Color.Parse("#E3E6EA"), Colors.White, Color.Parse("#C9CED6")),
+        new((int)LightShade.Warm, "Тёплый", false, Color.Parse("#F8F6F1"), Color.Parse("#E9E4D8"), Color.Parse("#DDD7C8"), Colors.White, Color.Parse("#C7BFAE")),
+        new((int)LightShade.Gray, "Светло-серый", false, Color.Parse("#F4F5F6"), Color.Parse("#E7E9EC"), Color.Parse("#DADDE1"), Colors.White, Color.Parse("#C1C6CC")),
+        new((int)LightShade.Cool, "Голубоватый", false, Color.Parse("#F3F6FA"), Color.Parse("#E4EAF1"), Color.Parse("#D7E0EA"), Colors.White, Color.Parse("#BCC9D9")),
     ];
 
     /// <summary>Оттенки тёмной темы в порядке <see cref="DarkShade"/>.</summary>
@@ -83,7 +83,7 @@ public static class ThemeShades
     {
         ArgumentNullException.ThrowIfNull(application);
         var current = application.Styles.OfType<FluentTheme>().FirstOrDefault();
-        if (current is null || (light, dark) == _applied)
+        if (current is null || _applied == (light, dark))
         {
             return;
         }
@@ -103,14 +103,9 @@ public static class ThemeShades
         application.Styles[application.Styles.IndexOf(current)] = theme;
     }
 
-    /// <summary>Палитра светлой темы Fluent; <c>null</c> — стандартная («Белый»). Поля и списки остаются белыми.</summary>
+    /// <summary>Палитра светлой темы Fluent: фон окна оттенка, поля и карточки — белые.</summary>
     internal static ColorPaletteResources? Palette(LightShade shade)
     {
-        if (shade == LightShade.White)
-        {
-            return null;
-        }
-
         var p = Of(shade);
         return new ColorPaletteResources
         {

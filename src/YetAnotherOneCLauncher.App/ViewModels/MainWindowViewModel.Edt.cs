@@ -89,7 +89,7 @@ public sealed partial class MainWindowViewModel
 
     /// <summary>Выделенный проект EDT (в дереве); тогда справа — его кнопки и свойства.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEdtProjectSelected), nameof(IsBaseOrNothingSelected), nameof(ShowNoSelectionHint), nameof(PropertiesHeaderText),
+    [NotifyPropertyChangedFor(nameof(IsEdtProjectSelected), nameof(IsBaseOrNothingSelected), nameof(ShowNoSelectionHint), nameof(IsBasePropertiesVisible), nameof(PropertiesHeaderText),
         nameof(SelectedEdtProjectBases), nameof(SelectedEdtCommandLine), nameof(ShowOpenInEdtMenu))]
     [NotifyCanExecuteChangedFor(nameof(OpenInEdtCommand), nameof(OpenEdtWorkspaceFolderCommand), nameof(CopyEdtCommandLineCommand))]
     public partial EdtProjectNodeViewModel? SelectedEdtProject { get; private set; }

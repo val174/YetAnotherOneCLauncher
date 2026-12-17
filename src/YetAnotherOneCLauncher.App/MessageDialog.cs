@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
-using Avalonia.LogicalTree;
 using YetAnotherOneCLauncher.App.Controls;
 
 namespace YetAnotherOneCLauncher.App;
@@ -10,6 +9,7 @@ namespace YetAnotherOneCLauncher.App;
 internal sealed class MessageDialog : Window
 {
     private readonly CheckBox? _option;
+    private readonly ListBox? _options;
 
     private MessageDialog(string title, string text, string acceptText, string? cancelText, string? optionText = null, bool optionChecked = false)
     {
@@ -68,6 +68,62 @@ internal sealed class MessageDialog : Window
         };
     }
 
+    private MessageDialog(string title, string text, IReadOnlyList<string> options)
+    {
+        Title = title;
+        Width = 460;
+        SizeToContent = SizeToContent.Height;
+        CanResize = false;
+        ShowInTaskbar = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+
+        var list = new ListBox
+        {
+            Name = "ChoiceList",
+            ItemsSource = options,
+            SelectedIndex = 0,
+            MaxHeight = 280,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        list.DoubleTapped += (_, _) => Close(true);
+        _options = list;
+
+        var accept = new Button { Content = "Выбрать", IsDefault = true, MinWidth = 90 };
+        accept.Classes.Add("accent");
+        accept.Click += (_, _) => Close(true);
+
+        var cancel = new Button { Content = "Отмена", IsCancel = true, MinWidth = 90 };
+        cancel.Click += (_, _) => Close(false);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Spacing = 8,
+            Children = { accept, cancel },
+        };
+        Content = new StackPanel
+        {
+            Margin = new Avalonia.Thickness(16),
+            Spacing = 12,
+            Children =
+            {
+                new SelectableTextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                list,
+                buttons,
+            },
+        };
+        WindowTitleBar.Apply(this);
+        Opened += (_, _) => list.Focus();
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                Close(false);
+            }
+        };
+    }
+
     public static Task<bool> AskAsync(Window owner, string title, string question, string acceptText) =>
         new MessageDialog(title, question, acceptText, "Отмена").ShowDialog<bool>(owner);
 
@@ -82,26 +138,15 @@ internal sealed class MessageDialog : Window
         var accepted = await dialog.ShowDialog<bool>(owner);
         return (accepted, dialog._option?.IsChecked == true);
     }
-    /// <summary>Выбор одного из вариантов кнопками (по кнопке на вариант и «Отмена»); <c>null</c> — отмена.</summary>
+    /// <summary>Выбор одного из вариантов вертикальным списком; <c>null</c> — отмена.</summary>
     public static async Task<int?> ChooseAsync(Window owner, string title, string question, IReadOnlyList<string> options)
     {
-        int? chosen = null;
-        var dialog = new MessageDialog(title, question, options[0], "Отмена");
-        var accept = dialog.GetLogicalDescendants().OfType<Button>().First(b => b.IsDefault);
-        var buttons = (StackPanel)accept.Parent!;
-        accept.Click += (_, _) => chosen = 0;
-        for (var i = 1; i < options.Count; i++)
+        if (options.Count == 0)
         {
-            var index = i;
-            var button = new Button { Content = options[i], MinWidth = 90 };
-            button.Click += (_, _) =>
-            {
-                chosen = index;
-                dialog.Close(true);
-            };
-            buttons.Children.Insert(i, button);
+            return null;
         }
 
-        return await dialog.ShowDialog<bool>(owner) ? chosen : null;
+        var dialog = new MessageDialog(title, question, options);
+        return await dialog.ShowDialog<bool>(owner) ? dialog._options?.SelectedIndex : null;
     }
 }

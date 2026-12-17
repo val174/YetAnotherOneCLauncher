@@ -9,7 +9,7 @@ namespace YetAnotherOneCLauncher.Core.Tests;
 public class SettingsStoreTests
 {
     [Fact]
-    public async Task Missing_file_gives_defaults_without_warning()
+    public async Task Missing_file_gives_workspace_preset_without_warning()
     {
         using var temp = new TempDirectory();
 
@@ -17,7 +17,15 @@ public class SettingsStoreTests
 
         Assert.Null(result.Warning);
         Assert.Empty(result.Settings.Favorites);
-        Assert.Equal(ThemeMode.System, result.Settings.Ui.Theme);
+        Assert.Equal(UiPresetCatalog.WorkspaceId, result.Settings.Ui.PresetId);
+        Assert.Equal(ThemeMode.Dark, result.Settings.Ui.Theme);
+        Assert.Equal(ToolbarPlacement.Left, result.Settings.Ui.ToolbarPlacement);
+        Assert.True(result.Settings.Ui.TwoLineRows);
+        Assert.True(result.Settings.Ui.ShowDetails);
+        Assert.False(result.Settings.Ui.ShowRowLaunchButtons);
+        Assert.True(result.Settings.Ui.ShowSideLaunchButtons);
+        Assert.False(result.Settings.Ui.ShowTagBar);
+        Assert.True(result.Settings.Backups.BeforeRestore);
     }
 
     [Fact]
@@ -30,6 +38,7 @@ public class SettingsStoreTests
             Favorites = [new InfoBaseRef { Id = "id-1", ConnectionKey = "conn:x", Name = "База" }],
             History = [new LaunchHistoryEntry { InfoBase = new InfoBaseRef { ConnectionKey = "conn:y", Name = "Y" }, Mode = LaunchMode.Designer, LaunchedAt = new DateTimeOffset(2026, 9, 25, 10, 0, 0, TimeSpan.FromHours(3)) }],
             PlatformOverrides = [new PlatformVersionOverride { InfoBase = new InfoBaseRef { ConnectionKey = "conn:z" }, Version = "8.3.27" }],
+            InfoBaseProfiles = [new InfoBaseLaunchProfile { InfoBase = new InfoBaseRef { ConnectionKey = "conn:mode" }, DefaultLaunchMode = LaunchMode.Designer }],
             Ui = new UiSettings
             {
                 Theme = ThemeMode.Dark,
@@ -56,6 +65,7 @@ public class SettingsStoreTests
         Assert.False(loaded.Ui.ShowDetails);
         Assert.Equal(PlatformArchitecture.X86, loaded.Launch.PreferredArchitecture);
         Assert.True(loaded.Launch.UseThickClientForFileBasesByDefault);
+        Assert.Equal(LaunchMode.Designer, loaded.InfoBaseProfiles.Single().DefaultLaunchMode);
     }
 
     [Fact]

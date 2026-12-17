@@ -79,6 +79,7 @@ public sealed partial class MainWindowViewModel
         CacheSummaryText = _cacheReport.Owners.Count == 0
             ? string.Empty
             : $"Кэш: {ByteSize.Format(_cacheReport.TotalBytes)}";
+        NotifyMultiSelectionChanged();
     }
 
     [RelayCommand(CanExecute = nameof(CanClearCache))]

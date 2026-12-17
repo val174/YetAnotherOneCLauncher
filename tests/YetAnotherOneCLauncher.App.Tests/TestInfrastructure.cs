@@ -6,8 +6,10 @@ using YetAnotherOneCLauncher.App.Services;
 using YetAnotherOneCLauncher.App.Tests;
 using YetAnotherOneCLauncher.App.ViewModels;
 using YetAnotherOneCLauncher.Core.Catalog;
+using YetAnotherOneCLauncher.Core.Debugging;
 using YetAnotherOneCLauncher.Core.Editing;
 using YetAnotherOneCLauncher.Core.Launching;
+using YetAnotherOneCLauncher.Core.Model;
 using YetAnotherOneCLauncher.Core.Parsing;
 using YetAnotherOneCLauncher.Core.Platforms;
 using YetAnotherOneCLauncher.Core.Settings;
@@ -170,6 +172,41 @@ internal sealed class FakeDialogs : IDialogService
         LaunchParameterForms.Add(parameters);
         var (accept, mode) = LaunchParameters(parameters);
         return Task.FromResult(accept && parameters.TryAccept(mode));
+    }
+}
+
+internal sealed class FakeDebuggerProfiles : IDebuggerProfileService
+{
+    public bool IsSupported { get; set; } = true;
+
+    public List<(InfoBase Base, string Target, bool DryRun)> Calls { get; } = [];
+
+    public Func<InfoBase, string, bool, DebuggerProfileEditResult> Handler { get; set; } = DefaultResult;
+
+    public Task<DebuggerProfileEditResult> UpdateAsync(
+        InfoBase infoBase,
+        string target,
+        bool dryRun,
+        CancellationToken cancellationToken = default)
+    {
+        Calls.Add((infoBase, target, dryRun));
+        return Task.FromResult(Handler(infoBase, target, dryRun));
+    }
+
+    private static DebuggerProfileEditResult DefaultResult(InfoBase infoBase, string target, bool dryRun)
+    {
+        var oldValue = target == "tcp" ? "http" : "tcp";
+        return new DebuggerProfileEditResult(
+            true,
+            @"C:\profile\1Cv8.pfl",
+            null,
+            "debuggerType",
+            oldValue,
+            target,
+            !dryRun,
+            dryRun,
+            dryRun ? null : @"C:\profile\1Cv8.pfl.bak.test",
+            null);
     }
 }
 
@@ -480,7 +517,8 @@ internal sealed class ViewModelFixture : IDisposable
             startup: new StartupOptions(startupLaunchKey),
             clusterConsole: ClusterConsole,
             updates: Updates,
-            edt: Edt);
+            edt: Edt,
+            debugProfiles: DebugProfiles);
     }
 
     public string ListPath { get; }
@@ -502,6 +540,8 @@ internal sealed class ViewModelFixture : IDisposable
     public FakeUpdates Updates { get; } = new();
 
     public FakeEdt Edt { get; } = new();
+
+    public FakeDebuggerProfiles DebugProfiles { get; } = new();
 
     /// <summary>Стандартные каталоги установки 1С (как «Program Files» и «Program Files (x86)») — здесь ищется стартер 1cestart; пустые.</summary>
     public string InstallRoot => Path.Combine(_directory, "Program Files", "1cv8");

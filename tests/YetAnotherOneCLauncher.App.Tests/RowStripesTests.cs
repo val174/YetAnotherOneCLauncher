@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -120,14 +120,19 @@ public class AppearanceTabTests
         var window = new SettingsWindow(new SettingsViewModel(new SettingsValues()));
         window.Show();
         window.FindControl<TabControl>("Tabs")!.SelectedItem = window.FindControl<TabItem>("AppearanceTab");
+        window.FindControl<TabControl>("AppearanceTabs")!.SelectedItem = window.FindControl<TabItem>("DesignSubTab");
         MainWindowTests.Render();
 
         var box = window.FindControl<ComboBox>("RowStripesBox")!;
         var scroll = box.FindAncestorOfType<ScrollViewer>()!;
         Assert.NotNull(scroll);
-        // Помещается без прокрутки и с местом под заголовок окна (в тестах его нет — система его не рисует).
+        // Пресеты добавили высоты: последнее поле доступно прокруткой, а не обязано помещаться сразу.
+        box.BringIntoView();
+        MainWindowTests.Render();
+        Assert.True(scroll.Extent.Height > scroll.Viewport.Height, "ожидалась прокрутка вкладки");
         var bottom = box.TranslatePoint(new Avalonia.Point(0, box.Bounds.Height), scroll)!.Value.Y;
-        Assert.True(scroll.Viewport.Height - bottom >= Controls.WindowTitleBar.Height, $"низ поля {bottom}, область {scroll.Viewport.Height}");
+        Assert.True(bottom <= scroll.Viewport.Height + 1, $"низ поля {bottom}, область {scroll.Viewport.Height}");
         window.Close();
     }
 }
+

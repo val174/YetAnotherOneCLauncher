@@ -95,6 +95,16 @@ public sealed class LauncherUserData
     public InfoBaseLaunchProfile? LaunchProfile(InfoBase infoBase) =>
         Settings.InfoBaseProfiles.Find(p => p.InfoBase.Matches(infoBase));
 
+    /// <summary>Режим главной кнопки запуска для базы; по умолчанию — предприятие.</summary>
+    public LaunchMode DefaultLaunchMode(InfoBase infoBase) =>
+        LaunchProfile(infoBase)?.DefaultLaunchMode ?? LaunchMode.Enterprise;
+
+    public void SetDefaultLaunchMode(InfoBase infoBase, LaunchMode mode)
+    {
+        var profile = LaunchProfile(infoBase) ?? new InfoBaseLaunchProfile();
+        SetLaunchProfile(infoBase, profile with { DefaultLaunchMode = mode });
+    }
+
     /// <summary>Сохраняет профиль базы; пустой профиль удаляется.</summary>
     public void SetLaunchProfile(InfoBase infoBase, InfoBaseLaunchProfile profile)
     {

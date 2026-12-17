@@ -30,7 +30,7 @@ public sealed class SettingsStore
     {
         if (!File.Exists(FilePath))
         {
-            return new SettingsLoadResult(new LauncherSettings(), null);
+            return new SettingsLoadResult(UiPresetCatalog.CreateDefaultSettings(), null);
         }
 
         try
@@ -46,20 +46,26 @@ public sealed class SettingsStore
             var badPath = FilePath + ".bad";
             TryMove(FilePath, badPath);
             return new SettingsLoadResult(
-                new LauncherSettings(),
+                UiPresetCatalog.CreateDefaultSettings(),
                 $"Файл настроек повреждён и сохранён как {badPath}; используются настройки по умолчанию. {ex.Message}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new SettingsLoadResult(new LauncherSettings(), $"Не удалось прочитать настройки: {ex.Message}");
+            return new SettingsLoadResult(UiPresetCatalog.CreateDefaultSettings(), $"Не удалось прочитать настройки: {ex.Message}");
         }
     }
 
     public Task SaveAsync(LauncherSettings settings, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(settings, SettingsJsonContext.Default.LauncherSettings);
-        return AtomicFileWriter.WriteAllBytesAsync(FilePath, bytes, backupPath: null, cancellationToken);
+        return AtomicFileWriter.WriteAllBytesAsync(FilePath, Serialize(settings), backupPath: null, cancellationToken);
+    }
+
+    /// <summary>Сериализовать настройки так же, как они пишутся в файл (для резервной копии).</summary>
+    public static byte[] Serialize(LauncherSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return JsonSerializer.SerializeToUtf8Bytes(settings, SettingsJsonContext.Default.LauncherSettings);
     }
 
     /// <summary>JSON может содержать <c>null</c> вместо списков — заменяем на пустые.</summary>
@@ -77,7 +83,9 @@ public sealed class SettingsStore
         settings.ParameterTemplates ??= [];
         settings.Ui ??= new UiSettings();
         settings.Ui.CollapsedFolders ??= [];
+        settings.Ui.NavigationCollapsedSections ??= [];
         settings.Ui.HotKeys ??= [];
+        UiPresetCatalog.Normalize(settings.Ui);
         if (settings.Ui.IconStyle is not (IconStyle.Flat or IconStyle.Plate))
         {
             // Контурный и двухтоновый стили убраны — они, как и неизвестное значение, читаются как «Стиль 1».
@@ -108,6 +116,9 @@ public sealed class SettingsStore
         {
             settings.Ui.RowStripes = RowStripes.Moderate;
         }
+
+        settings.Backups ??= new BackupSettings();
+        settings.Backups.Keep = Math.Clamp(settings.Backups.Keep, 1, 50);
 
         settings.Launch ??= new LaunchSettings();
         settings.Cache ??= new CacheSettings();
@@ -147,3 +158,8 @@ public sealed class SettingsStore
     AllowTrailingCommas = true)]
 [JsonSerializable(typeof(LauncherSettings))]
 internal sealed partial class SettingsJsonContext : JsonSerializerContext;
+
+
+
+
+

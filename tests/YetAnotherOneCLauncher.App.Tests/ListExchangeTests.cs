@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -197,37 +197,6 @@ public class ListExchangeTests
     }
 
     [Fact]
-    public async Task Settings_section_keeps_options_and_saves_with_unsaved_checkboxes()
-    {
-        using var fixture = new ViewModelFixture();
-        await fixture.LoadAsync();
-        var vm = fixture.ViewModel;
-        fixture.Settings.UserData.SetLaunchProfile(
-            fixture.Base("Зарплата и управление персоналом").InfoBase, new InfoBaseLaunchProfile { UserName = "Кадровик" });
-        fixture.Files.SaveAnswer = Path.Combine(fixture.Directory, "from-settings.json");
-        Task? saving = null;
-        fixture.Dialogs.SettingsEditor = settings =>
-        {
-            Assert.True(settings.CanExchangeList);
-            Assert.True(settings.ExportLaunchParameters);
-            Assert.True(settings.ExportBaseSettings);
-            Assert.False(settings.ExportUserNames);
-
-            // Флажок ещё не сохранён, но сохранение из окна настроек его учитывает.
-            settings.ExportUserNames = true;
-            Assert.True(settings.IsGeneralDirty);
-            saving = settings.SaveListJsonCommand.ExecuteAsync(null);
-            return true;
-        };
-
-        await vm.OpenSettingsCommand.ExecuteAsync(null);
-        await saving!;
-
-        Assert.Equal("Кадровик", ReadFile(fixture.Files.SaveAnswer).InfoBases.Single(b => b.Name == "Зарплата и управление персоналом").Launcher?.UserName);
-        Assert.True(fixture.Settings.Settings.ListExchange.IncludeUserNames); // «Сохранить» в окне настроек
-    }
-
-    [Fact]
     public void Hot_keys_have_defaults_for_save_and_load()
     {
         Assert.Equal(new Avalonia.Input.KeyGesture(Avalonia.Input.Key.S, Avalonia.Input.KeyModifiers.Control | Avalonia.Input.KeyModifiers.Shift), HotKeyMap.Default.ExportListJson);
@@ -253,7 +222,7 @@ public class ListExchangeTests
         Assert.Null(window.FindControl<Button>("SettingsButton"));
 
         var flyout = Assert.IsType<MenuFlyout>(menuButton.Flyout);
-        // В меню ≡ — подменю «Список баз» (всё о списке целиком) и «Настройки…».
+        // В меню ≡ — подменю «Список баз» и «Настройки…»; пресеты и копии живут в настройках.
         Assert.Equal(["Список баз", "Настройки…"], flyout.Items.OfType<MenuItem>().Select(i => (string)i.Header!));
         var listMenu = flyout.Items.OfType<MenuItem>().First();
         Assert.Equal(
@@ -275,31 +244,23 @@ public class ListExchangeTests
     }
 
     [AvaloniaFact]
-    public void Settings_general_tab_has_list_section_with_help_button()
+    public void Settings_data_tab_has_no_list_exchange_group()
     {
-        var form = new SettingsViewModel(new SettingsValues()) { SaveList = _ => Task.CompletedTask, LoadList = () => Task.CompletedTask };
+        using var fixture = new ViewModelFixture();
+        var form = new SettingsViewModel(new SettingsValues(), backups: fixture.ViewModel.Backups);
         var window = new SettingsWindow(form);
         window.Show();
-        Dispatcher.UIThread.RunJobs();
+        window.FindControl<TabControl>("Tabs")!.SelectedItem = window.FindControl<TabItem>("DataTab");
+        MainWindowTests.Render();
 
-        Assert.True(window.FindControl<Button>("SaveListJsonButton")!.IsEffectivelyVisible);
-        Assert.True(window.FindControl<Button>("LoadListJsonButton")!.IsEffectivelyVisible);
-        var help = window.FindControl<Button>("UserNamesHelpButton")!;
-        Assert.Equal("?", help.Content);
-        Assert.Equal("Пароли в файл не сохраняются.", ToolTip.GetTip(help));
-        Assert.Same(window.FindControl<CheckBox>("ExportUserNamesBox")!.Parent, help.Parent); // в одной строке с флажком
-        window.FindControl<TabControl>("Tabs")!.GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
-        MainWindowTests.Snapshot(window, "50-settings-list-json");
-
-        // Без личного списка кнопок нет.
-        var without = new SettingsWindow(new SettingsViewModel(new SettingsValues()));
-        without.Show();
-        Dispatcher.UIThread.RunJobs();
-        Assert.False(without.FindControl<Button>("SaveListJsonButton")!.IsEffectivelyVisible);
-        without.Close();
+        Assert.Null(window.FindControl<Button>("SaveListJsonButton"));
+        Assert.Null(window.FindControl<Button>("LoadListJsonButton"));
+        Assert.Null(window.FindControl<Button>("RestoreListButton"));
+        Assert.Null(window.FindControl<CheckBox>("ExportUserNamesBox"));
+        Assert.Null(window.FindControl<Button>("UserNamesHelpButton"));
+        MainWindowTests.Snapshot(window, "50-settings-no-list-exchange");
         window.Close();
     }
-
     [AvaloniaFact]
     public void Import_window_switches_mode_and_shows_outcome()
     {
@@ -323,3 +284,5 @@ public class ListExchangeTests
         window.Close();
     }
 }
+
+

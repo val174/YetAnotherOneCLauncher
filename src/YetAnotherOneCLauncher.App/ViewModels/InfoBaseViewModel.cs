@@ -25,6 +25,10 @@ public sealed partial class InfoBaseViewModel : ObservableObject
 
     public InfoBase InfoBase { get; }
 
+    /// <summary>Отмечена ли база флажком для массовых действий (не сохраняется в настройках).</summary>
+    [ObservableProperty]
+    public partial bool IsMultiSelected { get; set; }
+
     public string Name => InfoBase.Name;
 
     public string ConnectionText => InfoBase.Connection.ToDisplayString();
@@ -96,6 +100,7 @@ public sealed partial class InfoBaseViewModel : ObservableObject
     public bool IsFromCache => InfoBase.Source.IsFromCache;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StateSummaryText))]
     public partial string AvailabilityText { get; private set; } = "не проверялась";
 
     /// <summary>Проверка показала, что база недоступна (каталога нет, сервер не отвечает).</summary>
@@ -168,7 +173,18 @@ public sealed partial class InfoBaseViewModel : ObservableObject
     public partial string? LastLaunchToolTip { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LaunchCountText), nameof(StateSummaryText))]
     public partial int LaunchCount { get; private set; }
+
+    public string LaunchCountText => LaunchCount switch
+    {
+        1 => "1 запуск",
+        >= 2 and <= 4 => $"{LaunchCount} запуска",
+        _ => $"{LaunchCount} запусков",
+    };
+
+    /// <summary>Короткая строка для свёрнутой группы «Состояние».</summary>
+    public string StateSummaryText => $"кэш {CacheText} · {AvailabilityText} · {LaunchCountText}";
 
     /// <summary>Версия платформы, выбранная в лаунчере; <c>null</c> — как в списке.</summary>
     [ObservableProperty]
@@ -184,6 +200,7 @@ public sealed partial class InfoBaseViewModel : ObservableObject
 
     /// <summary>Размер кэша базы: локальный и Roaming.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StateSummaryText))]
     public partial string CacheText { get; private set; } = "нет";
 
     [ObservableProperty]
