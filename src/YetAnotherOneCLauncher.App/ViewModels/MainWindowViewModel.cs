@@ -70,6 +70,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly IPlatformLocator? _locator;
     private readonly IFileDialogService _files;
     private readonly IAdminToolIconSource? _toolIcons;
+    private readonly IDebuggerProfileService _debugProfiles;
     private readonly PersonalListStore? _store;
     private readonly IListChangeWatcher? _watcher;
     private readonly ICredentialStore? _credentials;
@@ -78,6 +79,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly IJumpList? _jumpList;
     private readonly ILaunchRequestChannel? _launchChannel;
     private readonly IClusterConsole _clusterConsole;
+
+    /// <summary>Резервные копии: общий список для окна настроек и фоновой еженедельной копии.</summary>
+    public BackupsViewModel Backups { get; }
     private readonly StartupCatalog? _startupCatalog;
     private readonly SynchronizationContext? _uiContext;
 
@@ -114,11 +118,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
         StartupCatalog? startupCatalog = null,
         IAdminToolIconSource? toolIcons = null,
         IUpdateService? updates = null,
-        IEdtProjects? edt = null)
+        IEdtProjects? edt = null,
+        IDebuggerProfileService? debugProfiles = null)
     {
         _toolIcons = toolIcons;
         _updates = updates;
         _edt = edt;
+        _debugProfiles = debugProfiles ?? new DebuggerProfileService();
         _files = files;
         _store = store;
         _watcher = watcher;
@@ -142,6 +148,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _logger = logger;
         _paths = paths;
         _locator = locator;
+        Backups = new BackupsViewModel(paths, settings, dialogs, files, processLauncher);
 
         var ui = settings.Settings.Ui;
         IsTreeMode = ui.ViewMode == CatalogViewMode.Tree;
@@ -163,6 +170,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ShowTagBar = ui.ShowTagBar;
         ToolbarPlacementIndex = (int)ui.ToolbarPlacement;
         ShowSideToolbar = ui.ShowSideToolbar;
+        NavigationCollapsed = ui.NavigationCollapsed;
         UseThickClientForFileBases = settings.Settings.Launch.UseThickClientForFileBasesByDefault;
         CheckAvailability = settings.Settings.Network.CheckAvailability;
         // Прежняя настройка «Адрес сервиса ПУСК» — теперь инструмент в «Средствах администрирования».
@@ -291,11 +299,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSearch), nameof(ShowTree), nameof(ShowList), nameof(EmptyListText))]
+    [NotifyPropertyChangedFor(nameof(HasSearch), nameof(ShowTree), nameof(ShowList), nameof(EmptyListText),
+        nameof(CanSwitchTreeView), nameof(IsTreeViewActive), nameof(IsListViewActive))]
     public partial string SearchText { get; set; } = string.Empty;
 
+    /// <summary>«2 из 4» рядом с полем поиска; пусто, когда поиск не задан.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowTree), nameof(ShowList))]
+    public partial string SearchCounterText { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowTree), nameof(ShowList), nameof(IsTreeViewActive), nameof(IsListViewActive))]
     public partial bool IsTreeMode { get; set; }
 
     /// <summary>
@@ -306,7 +319,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(
         nameof(ShowTree), nameof(ShowList), nameof(IsAllBasesMode), nameof(IsRecentMode), nameof(IsFavoritesMode), nameof(IsEdtProjectsMode), nameof(ListFilterPosition),
-        nameof(CanEditList), nameof(EmptyListText))]
+        nameof(CanEditList), nameof(EmptyListText), nameof(CanSwitchTreeView), nameof(IsTreeViewActive), nameof(IsListViewActive))]
     [NotifyCanExecuteChangedFor(
         nameof(AddBaseCommand), nameof(DuplicateCommand), nameof(AddFolderCommand), nameof(ImportCommand), nameof(DeleteCommand),
         nameof(MoveUpCommand), nameof(MoveDownCommand), nameof(SortFolderByNameCommand), nameof(ToggleViewModeCommand), nameof(ToggleSortCommand))]
@@ -358,7 +371,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool HasSearch => !string.IsNullOrWhiteSpace(SearchText);
 
     /// <summary>Дерево — только для всех баз и без поиска; результаты поиска, недавние и избранное — списком.</summary>
-    public bool ShowTree => IsTreeMode && !HasSearch && IsAllBasesMode && !HasTagFilter;
+    public bool ShowTree => IsTreeMode && !HasSearch && IsAllBasesMode && !HasTagFilter && SourceFilter == BaseSourceFilter.All;
 
     public bool ShowList => !ShowTree;
 
@@ -369,11 +382,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public partial CatalogListItemViewModel? SelectedListItem { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowNoSelectionHint), nameof(SelectedBaseEdtProject), nameof(HasSelectedBaseEdtProject),
-        nameof(SelectedBaseEdtButtonText), nameof(SelectedBaseEdtProjectText), nameof(ShowOpenInEdtMenu))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowNoSelectionHint), nameof(IsBasePropertiesVisible), nameof(SelectedBaseEdtProject), nameof(HasSelectedBaseEdtProject),
+        nameof(SelectedBaseEdtButtonText), nameof(SelectedBaseEdtProjectText), nameof(ShowOpenInEdtMenu),
+        nameof(IsDefaultEnterprise), nameof(IsDefaultDesigner), nameof(DefaultLaunchModeCaption),
+        nameof(IsFallbackPlatformAvailable), nameof(FallbackPlatformActionText),
+        nameof(CanChangeSelectedBaseServer))]
     [NotifyCanExecuteChangedFor(
         nameof(LaunchEnterpriseCommand),
         nameof(LaunchDesignerCommand),
+        nameof(LaunchDefaultCommand),
+        nameof(LaunchOnFallbackPlatformCommand),
         nameof(LaunchWithParametersCommand),
         nameof(LaunchEnterpriseWithParametersCommand),
         nameof(LaunchDesignerWithParametersCommand),
@@ -409,6 +427,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(
         nameof(LaunchEnterpriseCommand),
         nameof(LaunchDesignerCommand),
+        nameof(LaunchDefaultCommand),
+        nameof(LaunchOnFallbackPlatformCommand),
         nameof(LaunchWithParametersCommand),
         nameof(LaunchEnterpriseWithParametersCommand),
         nameof(LaunchDesignerWithParametersCommand),
@@ -425,10 +445,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public partial string WarningsText { get; private set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasWarnings))]
+    [NotifyPropertyChangedFor(nameof(HasWarnings), nameof(HasStatusWarnings), nameof(StatusWarningCount))]
     public partial int WarningCount { get; private set; }
 
     public bool HasWarnings => WarningCount > 0;
+
+    /// <summary>Предупреждения и недоступные базы одним счётчиком в строке состояния.</summary>
+    public int StatusWarningCount => WarningCount + UnavailableCount;
+
+    public bool HasStatusWarnings => StatusWarningCount > 0;
 
     /// <summary>Поиск ничего не нашёл.</summary>
     [ObservableProperty]
@@ -438,7 +463,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public partial string PlatformsText { get; private set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlatformStatusText))]
     public partial int PlatformCount { get; private set; }
+
+    public string PlatformStatusText => PlatformCount switch
+    {
+        1 => "1 платформа",
+        >= 2 and <= 4 => $"{PlatformCount} платформы",
+        _ => $"{PlatformCount} платформ",
+    };
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSystemTheme), nameof(IsLightTheme), nameof(IsDarkTheme), nameof(ThemeToolTip))]
@@ -534,7 +567,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool IsStripeStrong => RowStripesIndex == (int)RowStripes.Strong;
 
     /// <summary>Правой панели есть что показать: кнопки запуска или свойства. Нет — колонка убирается.</summary>
-    public bool ShowRightPanel => ShowDetails || ShowSideLaunchButtons;
+    public bool ShowRightPanel => ShowDetails;
 
     /// <summary>Запретить повторный запуск: действует со следующего запуска лаунчера.</summary>
     [ObservableProperty]
@@ -565,6 +598,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _launchChannel?.Start(OnLaunchRequest);
         StartRunningWatch();
         StartUpdateChecks();
+        _ = Backups.EnsureWeeklyAsync();
     }
 
     /// <summary>Сохранить всё при закрытии окна.</summary>
@@ -611,10 +645,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         StartCacheScan();
         StartAvailabilityCheck();
         _ = OnCatalogLoadedAsync();
-
-        StatusText =
-            $"Баз: {catalog.InfoBases.Count}, списков прочитано: {catalog.Lists.Count(l => l.IsAvailable)} из {catalog.Lists.Count}, " +
-            $"платформ: {_installations.Count}";
+        MarkCatalogUpdated();
+        StatusText = string.Empty;
     }
 
     /// <summary>Установленные платформы: с ними можно запускать базы и показывать колонку «Платформа».</summary>
@@ -642,14 +674,22 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             infoBase.RefreshRelativeTimes(now);
         }
+
+        UpdateCatalogUpdatedText();
     }
 
     /// <summary>Показать каталог (после загрузки или правки) и выделить запись по ключу.</summary>
     private void ShowCatalog(InfoBaseCatalog catalog, string? selectionKey)
     {
         _catalog = catalog;
+        foreach (var old in _bases)
+        {
+            old.PropertyChanged -= OnInfoBasePropertyChanged;
+        }
+
         _bases.Clear();
         _bases.AddRange(catalog.InfoBases.Select(b => new InfoBaseViewModel(b, _settings.UserData)));
+        AttachMultiSelectionToBases();
         UpdatePlatformColumn(_bases);
 
         var warnings = catalog.Warnings.Select(w => w.ToString())
@@ -694,6 +734,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         RebuildTree();
         RebuildList();
         Reselect(key);
+        NotifyMultiSelectionChanged();
     }
 
     [RelayCommand(CanExecute = nameof(HasTarget))]
@@ -1041,6 +1082,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         IsLaunching = true;
+        IsErrorToastVisible = false;
         try
         {
             var (request, credentialWarning) = BuildRequest(target, mode, oneOff);
@@ -1051,26 +1093,31 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 _settings.Settings.Launch.ToLaunchOptions(),
                 question => _dialogs.ConfirmAsync("Нет нужной версии платформы", question, "Запустить"));
 
-            StatusText = outcome.Message;
-            if (credentialWarning is not null && outcome.Started)
-            {
-                StatusText += " " + credentialWarning;
-            }
-
             if (outcome.Started)
             {
+                StatusText = outcome.Message;
+                if (credentialWarning is not null)
+                {
+                    StatusText += " " + credentialWarning;
+                }
+
                 OnLaunched(target, mode);
                 _ = RefreshRunningAsync(); // точка — сразу, не дожидаясь очередного чтения процессов
             }
-            else if (!outcome.Cancelled)
+            else
             {
-                await _dialogs.ShowMessageAsync("Запуск невозможен", outcome.Message);
+                StatusText = string.Empty;
+                if (!outcome.Cancelled)
+                {
+                    ShowErrorToast("Не удалось запустить", outcome.Message);
+                }
             }
         }
         catch (Exception ex)
         {
             LogLaunchCrashed(_logger, target.Name, ex);
-            StatusText = "Ошибка запуска: " + ex.Message;
+            StatusText = string.Empty;
+            ShowErrorToast("Не удалось запустить", ex.Message);
         }
         finally
         {
@@ -1106,6 +1153,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private void RebuildTree()
     {
         TreeItems.Clear();
+        NavigationFolders.Clear();
         if (_catalog is null)
         {
             return;
@@ -1132,7 +1180,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
             TreeItems.Add(ToNode(item, byInfoBase, collapsed));
         }
 
+        foreach (var folder in TreeItems.OfType<FolderNodeViewModel>().Where(f => f.Kind == FolderKind.Regular))
+        {
+            NavigationFolders.Add(folder);
+        }
+
         UpdateTreeStripes();
+        NotifyNavigationCounts();
     }
 
     private FolderNodeViewModel SpecialFolder(
@@ -1218,6 +1272,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private void RebuildList()
     {
         ListItems.Clear();
+        SearchCounterText = string.Empty;
         ShowNothingFound = false;
         if (_catalog is null)
         {
@@ -1229,15 +1284,27 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             AddEdtListItems();
             ShowNothingFound = ListItems.Count == 0;
+            SearchCounterText = HasSearch ? $"{ListItems.Count} из {_edtCatalog.Projects.Count}" : string.Empty;
+            NotifyNavigationCounts();
             return;
         }
 
         var byInfoBase = _bases.ToDictionary(b => b.InfoBase);
-        // Недавние: последние запуски, свежие сверху; избранное — по наименованию; поиск — только среди них.
-        IReadOnlyList<InfoBase>? subset = ListFilter switch
+        var sourceBases = SourceFilter switch
         {
-            BaseListFilter.Recent => _settings.UserData.Recent(_catalog.InfoBases, RecentCount),
-            BaseListFilter.Favorites => _bases.Where(b => b.IsFavorite)
+            BaseSourceFilter.Personal => _bases.Where(b => !b.InfoBase.IsReadOnly).ToList(),
+            BaseSourceFilter.Common => _bases.Where(b => b.InfoBase.IsReadOnly).ToList(),
+            _ => _bases,
+        };
+        // Недавние: последние запуски, свежие сверху; избранное — по наименованию; поиск — только среди них.
+        List<InfoBase>? subset = ListFilter switch
+        {
+            BaseListFilter.Recent => _settings.UserData.Recent(_catalog.InfoBases, RecentCount)
+                .Where(b => SourceFilter == BaseSourceFilter.All
+                    || (SourceFilter == BaseSourceFilter.Personal && !b.IsReadOnly)
+                    || (SourceFilter == BaseSourceFilter.Common && b.IsReadOnly))
+                .ToList(),
+            BaseListFilter.Favorites => sourceBases.Where(b => b.IsFavorite)
                 .OrderBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(b => b.InfoBase)
                 .ToList(),
@@ -1249,14 +1316,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var byTags = HasTagFilter || tagPrefixes.Count > 0;
         if (byTags)
         {
-            subset = (subset ?? [.. _bases.OrderByDescending(b => b.IsFavorite).ThenBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase).Select(b => b.InfoBase)])
+            subset = (subset ?? [.. sourceBases.OrderByDescending(b => b.IsFavorite).ThenBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase).Select(b => b.InfoBase)])
                 .Where(b => MatchesTags(byInfoBase[b], tagPrefixes))
                 .ToList();
         }
 
         if (searchText.Length > 0)
         {
-            foreach (var match in InfoBaseSearch.Search(subset ?? _catalog.InfoBases, searchText, b => SearchBoost(byInfoBase[b])))
+            var searchPool = subset ?? [.. sourceBases.Select(b => b.InfoBase)];
+            foreach (var match in InfoBaseSearch.Search(searchPool, searchText, b => SearchBoost(byInfoBase[b])))
             {
                 var infoBase = byInfoBase[match.InfoBase];
                 ListItems.Add(new BaseListItemViewModel(infoBase, Segments(infoBase.Name, match.NameHighlights), isStripe: ListItems.Count % 2 == 1));
@@ -1265,7 +1333,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         else
         {
             var ordered = subset?.Select(b => byInfoBase[b])
-                          ?? _bases.OrderByDescending(b => b.IsFavorite).ThenBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase);
+                          ?? sourceBases.OrderByDescending(b => b.IsFavorite).ThenBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase);
             foreach (var infoBase in ordered)
             {
                 ListItems.Add(new BaseListItemViewModel(infoBase, [new TextSegment(infoBase.Name, false)], isStripe: ListItems.Count % 2 == 1));
@@ -1278,7 +1346,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
             AddEdtListItems();
         }
 
-        ShowNothingFound = ListItems.Count == 0 && (HasSearch || HasTagFilter || !IsAllBasesMode);
+        if (HasSearch)
+        {
+            var total = (subset?.Count ?? sourceBases.Count) + (IsAllBasesMode && !byTags ? _edtCatalog.Projects.Count : 0);
+            SearchCounterText = $"{ListItems.Count} из {total}";
+        }
+
+        ShowNothingFound = ListItems.Count == 0 && (HasSearch || HasTagFilter || !IsAllBasesMode || !IsSourceAll);
+        NotifyNavigationCounts();
     }
 
     /// <summary>Надпись на пустом списке: ничего не нашлось, ещё нет запусков или избранного.</summary>

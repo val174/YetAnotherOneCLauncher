@@ -1,0 +1,9 @@
+﻿[General]
+Version=8.3.27
+
+[debug]
+debuggerType=http
+debuggerPort=1550
+
+[Other]
+Keep=1

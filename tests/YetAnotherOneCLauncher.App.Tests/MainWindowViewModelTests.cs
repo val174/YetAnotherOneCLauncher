@@ -21,7 +21,7 @@ public class MainWindowViewModelTests
         Assert.True(folder.IsExpanded);
         Assert.Equal(2, folder.Children.Count);
         Assert.Null(vm.SelectedInfoBase);
-        Assert.Contains("Баз: 4", vm.StatusText, StringComparison.Ordinal);
+        Assert.StartsWith("обновлено", vm.CatalogUpdatedText, StringComparison.Ordinal);
         Assert.Equal(3, vm.PlatformCount);
     }
 
@@ -161,6 +161,7 @@ public class MainWindowViewModelTests
         Assert.Equal(x86, Assert.Single(fixture.Processes.StartedPrograms));
         Assert.Empty(fixture.Dialogs.Choices);
         Assert.Equal("Стартер 1С запущен.", vm.StatusText);
+        Assert.False(vm.IsErrorToastVisible);
 
         // Оба — вопрос, какой запустить; отмена ничего не запускает.
         Directory.CreateDirectory(Path.GetDirectoryName(x64)!);
@@ -189,14 +190,17 @@ public class MainWindowViewModelTests
         Assert.Equal(new[] { "Бухгалтерия предприятия", "Копия бухгалтерии" }, vm.ListItems.Select(i => i.Base.Name));
         Assert.Equal("Бухгалтерия предприятия", vm.SelectedInfoBase?.Name);
         Assert.Equal(new TextSegment("Бух", true), vm.ListItems[0].NameSegments[0]);
+        Assert.Equal("2 из 4", vm.SearchCounterText);
         Assert.False(vm.ShowNothingFound);
 
         vm.SearchText = "нет такой базы";
         Assert.Empty(vm.ListItems);
+        Assert.Equal("0 из 4", vm.SearchCounterText);
         Assert.True(vm.ShowNothingFound);
         Assert.Null(vm.SelectedInfoBase);
 
         vm.ClearSearchCommand.Execute(null);
+        Assert.Equal(string.Empty, vm.SearchCounterText);
         Assert.True(vm.ShowTree);
     }
 
@@ -317,7 +321,9 @@ public class MainWindowViewModelTests
         Assert.Equal("https://web.example/retail", Assert.Single(fixture.Processes.OpenedUrls).OriginalString);
 
         await vm.LaunchEnterpriseCommand.ExecuteAsync(fixture.Base("Файловая в веб-клиенте"));
-        Assert.Contains("Веб-клиент", Assert.Single(fixture.Dialogs.Messages), StringComparison.Ordinal);
+        Assert.Empty(fixture.Dialogs.Messages);
+        Assert.True(vm.IsErrorToastVisible);
+        Assert.Contains("Веб-клиент", vm.ErrorToastDetail, StringComparison.Ordinal);
         Assert.Empty(fixture.Processes.Started);
     }
 
@@ -370,6 +376,26 @@ public class MainWindowViewModelTests
         await vm.LaunchWithParametersCommand.ExecuteAsync(null);
         Assert.Null(fixture.Base("Бухгалтерия предприятия").PlatformVersionOverride);
         Assert.Equal("8.3.27.2130", fixture.Processes.Started[4].Platform.Version.ToString());
+    }
+
+    [Fact]
+    public async Task Launch_on_available_platform_uses_nearest_without_saving_override()
+    {
+        using var fixture = new ViewModelFixture();
+        await fixture.LoadAsync();
+        var vm = fixture.ViewModel;
+        var target = fixture.Base("Копия бухгалтерии");
+        vm.SelectedTreeItem = vm.TreeItems.OfType<BaseNodeViewModel>().Single(n => n.Name == "Копия бухгалтерии");
+
+        Assert.True(vm.IsFallbackPlatformAvailable);
+        Assert.Equal("Запустить на 8.3.27", vm.FallbackPlatformActionText);
+        await vm.LaunchOnFallbackPlatformCommand.ExecuteAsync(target);
+
+        var command = Assert.Single(fixture.Processes.Started);
+        Assert.Equal("ENTERPRISE", command.Arguments[0]);
+        Assert.Equal("8.3.27.2130", command.Platform.Version.ToString());
+        Assert.Null(fixture.Settings.UserData.PlatformVersionOverride(target.InfoBase));
+        Assert.False(vm.IsErrorToastVisible);
     }
 
     [Fact]
@@ -426,6 +452,66 @@ public class MainWindowViewModelTests
         await fixture.LoadAsync();
 
         Assert.Equal("Розница (тест)", vm.SelectedInfoBase?.Name);
+    }
+
+    [Fact]
+    public async Task Default_launch_mode_is_saved_per_base_and_used_by_main_button()
+    {
+        using var fixture = new ViewModelFixture();
+        await fixture.LoadAsync();
+        var vm = fixture.ViewModel;
+        BaseNodeViewModel Node(string name) =>
+            vm.TreeItems.OfType<FolderNodeViewModel>().SelectMany(f => f.Children).OfType<BaseNodeViewModel>().Single(n => n.Base.Name == name);
+
+        var buh = fixture.Base("Бухгалтерия предприятия");
+        var zup = fixture.Base("Зарплата и управление персоналом");
+        vm.SelectedTreeItem = Node("Бухгалтерия предприятия");
+        vm.SetDefaultLaunchModeCommand.Execute("Designer");
+
+        Assert.True(vm.IsDefaultDesigner);
+        Assert.Equal("Конфигуратор", vm.DefaultLaunchModeCaption);
+        Assert.Equal(Core.Launching.LaunchMode.Designer, fixture.Settings.UserData.DefaultLaunchMode(buh.InfoBase));
+        await vm.LaunchDefaultCommand.ExecuteAsync(buh);
+        Assert.Equal("DESIGNER", Assert.Single(fixture.Processes.Started).Arguments[0]);
+        Assert.False(vm.IsErrorToastVisible);
+        Assert.Contains("Конфигуратор", vm.StatusText, StringComparison.Ordinal);
+
+        // Режим другой базы остаётся своим.
+        vm.SelectedTreeItem = Node("Зарплата и управление персоналом");
+        Assert.True(vm.IsDefaultEnterprise);
+        Assert.Equal("1С: Предприятие", vm.DefaultLaunchModeCaption);
+        Assert.Equal(Core.Launching.LaunchMode.Enterprise, fixture.Settings.UserData.DefaultLaunchMode(zup.InfoBase));
+        await vm.LaunchDefaultCommand.ExecuteAsync(zup);
+        Assert.Equal("ENTERPRISE", fixture.Processes.Started[^1].Arguments[0]);
+
+        vm.SelectedTreeItem = Node("Бухгалтерия предприятия");
+        Assert.True(vm.IsDefaultDesigner);
+        vm.SetDefaultLaunchModeCommand.Execute("Enterprise");
+        Assert.True(vm.IsDefaultEnterprise);
+        Assert.Equal("1С: Предприятие", vm.DefaultLaunchModeCaption);
+        Assert.Equal(Core.Launching.LaunchMode.Enterprise, fixture.Settings.UserData.DefaultLaunchMode(buh.InfoBase));
+    }
+
+    [Fact]
+    public async Task View_commands_apply_tree_and_list()
+    {
+        using var fixture = new ViewModelFixture();
+        await fixture.LoadAsync();
+        var vm = fixture.ViewModel;
+        Assert.True(vm.IsTreeMode);
+
+        vm.SetListViewCommand.Execute(null);
+        Assert.False(vm.IsTreeMode);
+        Assert.True(vm.IsListViewActive);
+        Assert.True(vm.IsAllBasesMode);
+
+        vm.SetTreeViewCommand.Execute(null);
+        Assert.True(vm.IsTreeMode);
+        Assert.True(vm.IsTreeViewActive);
+
+        vm.SearchText = "бух";
+        Assert.False(vm.CanSwitchTreeView);
+        Assert.True(vm.IsListViewActive);
     }
 
     private static FolderNodeViewModel Folder(MainWindowViewModel vm, string name) =>

@@ -31,13 +31,6 @@ public sealed record SettingsValues
     /// <summary>Группа «Проекты 1C:EDT» в дереве баз.</summary>
     public bool ShowEdtProjects { get; init; } = true;
 
-    // Что сохранять в файл JSON вместе со списком баз.
-    public bool ExportLaunchParameters { get; init; } = true;
-
-    public bool ExportBaseSettings { get; init; } = true;
-
-    public bool ExportUserNames { get; init; }
-
     // Внешний вид.
     public int ThemeIndex { get; init; }
 
@@ -65,6 +58,27 @@ public sealed record SettingsValues
     public bool HighlightRunning { get; init; } = true;
 
     public int RowStripesIndex { get; init; } = (int)RowStripes.Moderate;
+
+    public bool ShowSideToolbar { get; init; } = true;
+
+    public bool ShowTagBar { get; init; }
+
+    /// <summary>Дерево или плоский список.</summary>
+    public CatalogViewMode ViewMode { get; init; } = CatalogViewMode.Tree;
+
+    public double DetailsWidth { get; init; } = UiSettings.DefaultDetailsWidth;
+
+    public IReadOnlyDictionary<string, double> ColumnWidths { get; init; } = new Dictionary<string, double>();
+
+    /// <summary>
+    /// Полный снимок оформления на момент открытия окна; <c>null</c> — собрать из отдельных полей
+    /// (так окно создаётся в тестах и дизайнере).
+    /// </summary>
+    public UiPresetData? Appearance { get; init; }
+
+    public string PresetId { get; init; } = UiPresetCatalog.CustomPresetId;
+
+    public IReadOnlyList<UiPreset> CustomPresets { get; init; } = [];
 
     // Горячие клавиши.
     public HotKeyMap HotKeys { get; init; } = HotKeyMap.Default;
@@ -120,10 +134,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly SettingsValues _original;
 
     public SettingsViewModel(
-        SettingsValues original, ICommand? showAbout = null, IAdminToolIconSource? toolIcons = null, IFileDialogService? files = null)
+        SettingsValues original,
+        ICommand? showAbout = null,
+        IAdminToolIconSource? toolIcons = null,
+        IFileDialogService? files = null,
+        IDialogService? dialogs = null,
+        BackupsViewModel? backups = null)
     {
         ArgumentNullException.ThrowIfNull(original);
         _original = original;
+        _dialogs = dialogs;
+        _files = files;
+        Backups = backups;
         ShowAboutCommand = showAbout;
 
         AfterLaunchIndex = original.AfterLaunchIndex;
@@ -133,9 +155,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         CheckAvailability = original.CheckAvailability;
         UpdateModeIndex = original.UpdateModeIndex;
         ShowEdtProjects = original.ShowEdtProjects;
-        ExportLaunchParameters = original.ExportLaunchParameters;
-        ExportBaseSettings = original.ExportBaseSettings;
-        ExportUserNames = original.ExportUserNames;
         ThemeIndex = original.ThemeIndex;
         DarkShadeIndex = original.DarkShadeIndex;
         LightShadeIndex = original.LightShadeIndex;
@@ -160,6 +179,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         AdminTools = new AdminToolsViewModel(original.AdminTools, toolIcons, files);
         AdminTools.Rows.CollectionChanged += (_, _) => RaiseDirty();
         PropertyChanged += OnOwnPropertyChanged;
+
+        _presetId = original.PresetId;
+        _customPresets = [.. original.CustomPresets];
+        _base = original.Appearance ?? BaseFrom(original);
+        RefreshPresetCards();
     }
 
     public IReadOnlyList<string> AfterLaunchNames { get; } = ["Ничего не делать", "Свернуть окно", "Закрыть лаунчер"];
@@ -220,44 +244,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>«Версия 0.1.0 · проверено …» под кнопкой.</summary>
     public string UpdateStatusText { get; init; } = string.Empty;
 
-    // Список информационных баз: сохранение в файл JSON и загрузка.
-    [ObservableProperty]
-    public partial bool ExportLaunchParameters { get; set; }
-
-    [ObservableProperty]
-    public partial bool ExportBaseSettings { get; set; }
-
-    [ObservableProperty]
-    public partial bool ExportUserNames { get; set; }
-
-    /// <summary>Что сохранять — по флажкам в окне (даже несохранённым).</summary>
-    public ExportOptions CurrentExportOptions => new(ExportLaunchParameters, ExportBaseSettings, ExportUserNames);
-
-    /// <summary>Сохранение личного списка — задаёт главное окно; <c>null</c> — личного списка нет.</summary>
-    public Func<ExportOptions, Task>? SaveList { get; init; }
-
-    /// <summary>Загрузка списка из файла JSON — задаёт главное окно.</summary>
-    public Func<Task>? LoadList { get; init; }
-
-    /// <summary>Окно «Восстановление списка баз» — задаёт главное окно.</summary>
-    public Func<Task>? RestoreList { get; init; }
-
     /// <summary>Окно «Метки» — задаёт главное окно.</summary>
     public Func<Task>? ManageTags { get; init; }
 
-    public bool CanExchangeList => SaveList is not null && LoadList is not null;
-
     [RelayCommand]
     private Task ManageTagsAsync() => ManageTags?.Invoke() ?? Task.CompletedTask;
-
-    [RelayCommand]
-    private Task RestoreListJsonAsync() => RestoreList?.Invoke() ?? Task.CompletedTask;
-
-    [RelayCommand]
-    private Task SaveListJsonAsync() => SaveList?.Invoke(CurrentExportOptions) ?? Task.CompletedTask;
-
-    [RelayCommand]
-    private Task LoadListJsonAsync() => LoadList?.Invoke() ?? Task.CompletedTask;
 
     // --- Внешний вид ---
     [ObservableProperty]
@@ -345,9 +336,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         || CheckAvailability != _original.CheckAvailability
         || UpdateModeIndex != _original.UpdateModeIndex
         || ShowEdtProjects != _original.ShowEdtProjects
-        || ExportLaunchParameters != _original.ExportLaunchParameters
-        || ExportBaseSettings != _original.ExportBaseSettings
-        || ExportUserNames != _original.ExportUserNames;
+;
 
     public bool IsAppearanceDirty =>
         ThemeIndex != _original.ThemeIndex
@@ -361,7 +350,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         || ShowSideLaunchButtons != _original.ShowSideLaunchButtons
         || TwoLineRows != _original.TwoLineRows
         || HighlightRunning != _original.HighlightRunning
-        || RowStripesIndex != _original.RowStripesIndex;
+        || RowStripesIndex != _original.RowStripesIndex
+        || _presetId != _original.PresetId
+        || !SamePresets(_customPresets, _original.CustomPresets);
 
     public bool IsHotKeysDirty => !CurrentHotKeys.SameAs(_original.HotKeys);
 
@@ -396,9 +387,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         CheckAvailability = CheckAvailability,
         UpdateModeIndex = UpdateModeIndex,
         ShowEdtProjects = ShowEdtProjects,
-        ExportLaunchParameters = ExportLaunchParameters,
-        ExportBaseSettings = ExportBaseSettings,
-        ExportUserNames = ExportUserNames,
         ThemeIndex = ThemeIndex,
         DarkShadeIndex = DarkShadeIndex,
         LightShadeIndex = LightShadeIndex,
@@ -411,6 +399,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         TwoLineRows = TwoLineRows,
         HighlightRunning = HighlightRunning,
         RowStripesIndex = RowStripesIndex,
+        ShowSideToolbar = _base.ShowSideToolbar,
+        ShowTagBar = _base.ShowTagBar,
+        ViewMode = _base.ViewMode,
+        DetailsWidth = _base.DetailsWidth,
+        ColumnWidths = new Dictionary<string, double>(_base.ColumnWidths, StringComparer.OrdinalIgnoreCase),
+        Appearance = BuildData(),
+        PresetId = _presetId,
+        CustomPresets = [.. _customPresets],
         HotKeys = CurrentHotKeys,
         ParameterTemplates = Templates.CustomTemplates,
         AdminTools = AdminTools.Tools,
@@ -521,9 +517,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     private void OnOwnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(IsDirty) or nameof(Title) or nameof(GeneralHeader) or nameof(AppearanceHeader)
-            or nameof(HotKeysHeader) or nameof(TemplatesHeader) or nameof(IsTemplatesDirty) or nameof(AdminToolsHeader) or nameof(IsAdminToolsDirty) or nameof(IsGeneralDirty) or nameof(IsAppearanceDirty) or nameof(IsHotKeysDirty) or nameof(RowLaunchHint))
+            or nameof(HotKeysHeader) or nameof(TemplatesHeader) or nameof(IsTemplatesDirty) or nameof(AdminToolsHeader) or nameof(IsAdminToolsDirty) or nameof(IsGeneralDirty) or nameof(IsAppearanceDirty) or nameof(IsHotKeysDirty) or nameof(RowLaunchHint) or nameof(DataHeader))
         {
             return;
+        }
+
+        if (!_applyingPreset && IsAppearanceProperty(e.PropertyName))
+        {
+            _presetId = UiPresetCatalog.CustomPresetId;
+            RefreshPresetCards();
         }
 
         RaiseDirty();
@@ -543,5 +545,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(HotKeysHeader));
         OnPropertyChanged(nameof(TemplatesHeader));
         OnPropertyChanged(nameof(AdminToolsHeader));
+        OnPropertyChanged(nameof(DataHeader));
     }
 }
+
+
+
+
+

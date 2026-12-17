@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -92,7 +93,8 @@ public class TagsTests
         Assert.Equal("прод", Assert.Single(zup.RowTags).Name);
         Assert.Contains("Метка «прод» поставлена: «Зарплата и управление персоналом». Метка создана.", vm.StatusText, StringComparison.Ordinal);
         Assert.True(vm.HasTags);
-        Assert.True(vm.IsTagBarVisible); // строка меток по умолчанию включена
+        vm.ShowTagBar = true;
+        Assert.True(vm.IsTagBarVisible); // включаем строку меток в тесте: по умолчанию она скрыта
         Assert.Equal("прод · 1", Assert.Single(vm.TagFilters).Text);
         Assert.True(MenuItem(vm, "прод").IsChecked);
         Assert.Equal("-", vm.TagMenuItems[1].Header); // разделитель перед командами
@@ -196,6 +198,45 @@ public class TagsTests
     }
 
     [Fact]
+    public async Task Selecting_tag_hides_incompatible_tags_and_counts_only_matching_bases()
+    {
+        using var fixture = new ViewModelFixture();
+        await fixture.LoadAsync();
+        var vm = fixture.ViewModel;
+        void AddTag(string baseName, string tag)
+        {
+            vm.SelectedTreeItem = Node(vm, baseName);
+            vm.AddTagCommand.Execute(tag);
+        }
+
+        AddTag(Buh, "метка 1");
+        AddTag(Copy, "метка 2");
+        AddTag(Zup, "метка 1");
+        AddTag(Zup, "метка 3");
+        Assert.Equal(["метка 1 · 2", "метка 2 · 1", "метка 3 · 1"], vm.TagFilters.Select(t => t.Text));
+
+        vm.ToggleTagFilterCommand.Execute(vm.TagFilters.Single(t => t.Name == "метка 1"));
+
+        Assert.Equal(["метка 1 · 2", "метка 3 · 1"], vm.TagFilters.Select(t => t.Text));
+        Assert.DoesNotContain(vm.TagFilters, t => t.Name == "метка 2");
+        Assert.Equal([Buh, Zup], ListNames(vm));
+
+        vm.ToggleTagFilterCommand.Execute(vm.TagFilters.Single(t => t.Name == "метка 3"));
+
+        Assert.Equal(["метка 1 · 1", "метка 3 · 1"], vm.TagFilters.Select(t => t.Text));
+        Assert.Equal([Zup], ListNames(vm));
+
+        vm.ToggleTagFilterCommand.Execute(vm.TagFilters.Single(t => t.Name == "метка 1"));
+
+        Assert.Equal(["метка 1 · 1", "метка 3 · 1"], vm.TagFilters.Select(t => t.Text));
+        Assert.Equal([Zup], ListNames(vm));
+
+        vm.ClearTagFilterCommand.Execute(null);
+        Assert.Equal(["метка 1 · 2", "метка 2 · 1", "метка 3 · 1"], vm.TagFilters.Select(t => t.Text));
+        Assert.All(vm.TagFilters, t => Assert.False(t.IsSelected));
+    }
+
+    [Fact]
     public async Task Filter_works_inside_favorites_mode()
     {
         using var fixture = await TaggedAsync();
@@ -233,6 +274,7 @@ public class TagsTests
     {
         using var fixture = await TaggedAsync();
         var vm = fixture.ViewModel;
+        vm.ShowTagBar = true;
         vm.ToggleTagFilterCommand.Execute(vm.TagFilters[0]);
 
         vm.ToggleTagBarCommand.Execute(null);
@@ -441,11 +483,36 @@ public class TagsTests
     }
 
     [AvaloniaFact]
+    public async Task Properties_panel_tag_chips_are_vertically_centered()
+    {
+        using var fixture = await TaggedAsync();
+        var vm = fixture.ViewModel;
+        var window = await MainWindowTests.OpenAsync(fixture);
+        vm.SelectedTreeItem = Node(vm, Buh);
+        MainWindowTests.Render();
+
+        var grid = window.FindControl<Grid>("TagsGrid")!;
+        var label = grid.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Метки");
+        var chips = window.FindControl<ItemsControl>("SelectedTagsList")!.GetVisualDescendants()
+            .OfType<Border>().Where(b => b.Classes.Contains("tagChip")).ToList();
+        var plus = window.FindControl<Button>("AddTagButton")!;
+        double Center(Control c) => c.TranslatePoint(new Point(0, c.Bounds.Height / 2), grid)!.Value.Y;
+        var rowCenter = grid.Bounds.Height / 2;
+        Assert.True(Math.Abs(Center(label) - rowCenter) < 1, $"label={Center(label)} row={rowCenter}");
+        Assert.All(chips, chip => Assert.True(Math.Abs(Center(chip) - rowCenter) < 1.5, $"chip={Center(chip)} row={rowCenter}"));
+        Assert.True(Math.Abs(Center(plus) - rowCenter) < 1, $"plus={Center(plus)} row={rowCenter}");
+        MainWindowTests.Snapshot(window, "66-properties-tags-centered");
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Tag_bar_row_chips_properties_and_tags_window_are_shown()
     {
         using var fixture = await TaggedAsync();
         var vm = fixture.ViewModel;
         var window = await MainWindowTests.OpenAsync(fixture);
+        vm.ShowTagBar = true;
+        MainWindowTests.Render();
 
         Assert.True(window.FindControl<Button>("TagBarButton")!.IsVisible);
         Assert.True(window.FindControl<DockPanel>("TagBar")!.IsVisible);

@@ -61,6 +61,14 @@ public sealed class FolderNodeViewModel : TreeNodeViewModel
 
     public ObservableCollection<TreeNodeViewModel> Children { get; } = [];
 
+    /// <summary>Сколько баз лежит в папке с учётом вложенных папок — для счётчика в навигации.</summary>
+    public int BaseCount => Children.Sum(c => c switch
+    {
+        BaseNodeViewModel => 1,
+        FolderNodeViewModel folder => folder.BaseCount,
+        _ => 0,
+    });
+
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);

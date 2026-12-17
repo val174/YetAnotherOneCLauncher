@@ -38,8 +38,8 @@ public partial class MainWindow
     {
         if (left)
         {
-            return SideToolbarHost.IsVisible
-                ? SideToolbarHost.Bounds.Height - SideToolbarHost.Padding.Top - SideToolbarHost.Padding.Bottom
+            return SideToolbarContent.IsVisible
+                ? SideToolbarContent.Bounds.Height
                 : 0;
         }
 
@@ -52,7 +52,7 @@ public partial class MainWindow
 
     private void UpdateToolbarOverflow()
     {
-        var left = ToolbarFrame.Parent == SideToolbarHost;
+        var left = ToolbarFrame.Parent == SideToolbarContent;
         double End(Control c) => left ? c.Bounds.Bottom : c.Bounds.Right;
 
         var start = -1;
@@ -144,14 +144,12 @@ public partial class MainWindow
         }
     }
 
-    private MenuItem OverflowItem(Button button)
+    private static MenuItem OverflowItem(Button button)
     {
         var item = new MenuItem
         {
             Name = button.Name + "Overflow",
-            Header = button == ViewModeButton && DataContext is MainWindowViewModel vm
-                ? vm.IsTreeMode ? "Показать плоским списком" : "Показать деревом папок"
-                : AutomationProperties.GetName(button),
+            Header = AutomationProperties.GetName(button),
             Command = button.Command,
             CommandParameter = button.CommandParameter,
             IsEnabled = button.IsEnabled,
@@ -204,3 +202,4 @@ public partial class MainWindow
         return copy;
     }
 }
+

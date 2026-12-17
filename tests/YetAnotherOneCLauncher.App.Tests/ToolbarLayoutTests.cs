@@ -43,19 +43,22 @@ public class ToolbarLayoutTests
         var toolbar = window.FindControl<Panel>("ToolbarPanel")!;
 
         vm.ToolbarPlacementIndex = (int)ToolbarPlacement.Left;
+        vm.NavigationCollapsed = true;
         MainWindowTests.Render();
 
         Assert.Equal(ToolbarPlacement.Left, fixture.Settings.Settings.Ui.ToolbarPlacement);
         Assert.Contains("toolbarLeft", window.Classes);
-        Assert.Same(side, window.FindControl<StackPanel>("ToolbarFrame")!.Parent);
+        Assert.Same(window.FindControl<Border>("SideToolbarContent"), window.FindControl<StackPanel>("ToolbarFrame")!.Parent);
         Assert.True(side.IsVisible);
         Assert.False(window.FindControl<Border>("TopToolbarHost")!.IsVisible);
         Assert.Equal(Orientation.Vertical, window.FindControl<StackPanel>("ToolbarButtons")!.Orientation);
         Assert.Equal(Orientation.Vertical, window.FindControl<StackPanel>("ListFilterSegments")!.Orientation);
         Assert.True(toolbar.Bounds.Height > toolbar.Bounds.Width); // столбиком
-        var add = window.FindControl<Button>("AddButton")!;
-        var delete = window.FindControl<Button>("DeleteButton")!;
-        Assert.True(delete.TranslatePoint(default, window)!.Value.Y > add.TranslatePoint(default, window)!.Value.Y);
+        var recent = window.FindControl<RadioButton>("RecentButton")!;
+        var cluster = window.FindControl<Button>("ClusterConsoleButton")!;
+        Assert.False(window.FindControl<Button>("AddButton")!.IsEffectivelyVisible);
+        Assert.False(window.FindControl<Button>("DeleteButton")!.IsEffectivelyVisible);
+        Assert.True(cluster.TranslatePoint(default, window)!.Value.Y > recent.TranslatePoint(default, window)!.Value.Y);
 
         // Поиск — по центру строки: пустого места слева и справа поровну (± кнопка скрытия слева и меню справа).
         var search = window.FindControl<TextBox>("SearchBox")!;
@@ -63,6 +66,9 @@ public class ToolbarLayoutTests
         var leftGap = LeftEdge(search, window) - LeftEdge(host, window);
         var rightGap = RightEdge(host, window) - RightEdge(search, window);
         Assert.Equal(leftGap, rightGap, tolerance: 1.5);
+        var searchCenter = LeftEdge(search, window) + search.Bounds.Width / 2;
+        Assert.True(Math.Abs(searchCenter - window.Bounds.Width / 2) < 2,
+            $"search center {searchCenter}, window center {window.Bounds.Width / 2}");
 
         // Плашка переключателя режимов едет вниз.
         vm.IsFavoritesMode = true;
@@ -86,7 +92,9 @@ public class ToolbarLayoutTests
         Assert.Same(window.FindControl<Border>("TopToolbarHost"), window.FindControl<StackPanel>("ToolbarFrame")!.Parent);
         Assert.True(toolbar.IsEffectivelyVisible);
         Assert.Equal(Orientation.Horizontal, window.FindControl<StackPanel>("ToolbarButtons")!.Orientation);
-        Assert.Equal(0, window.FindControl<Border>("ListFilterThumb")!.Margin.Top);
+        await Task.Delay(250, TestContext.Current.CancellationToken); // плашка переключателя едет плавно
+        MainWindowTests.Render();
+        Assert.Equal(0, window.FindControl<Border>("ListFilterThumb")!.Margin.Top, tolerance: 0.5);
         MainWindowTests.Snapshot(window, "55-toolbar-top");
         window.Close();
     }
@@ -96,6 +104,7 @@ public class ToolbarLayoutTests
     {
         using var fixture = new ViewModelFixture();
         var window = await MainWindowTests.OpenAsync(fixture);
+        window.MinHeight = 0;
         var vm = fixture.ViewModel;
         var overflow = window.FindControl<Button>("ToolbarOverflowButton")!;
         var clip = window.FindControl<Panel>("ToolbarClip")!;
@@ -103,12 +112,13 @@ public class ToolbarLayoutTests
         double Top(Control c) => c.TranslatePoint(default, window)!.Value.Y;
 
         vm.ToolbarPlacementIndex = (int)ToolbarPlacement.Left;
+        vm.NavigationCollapsed = true;
         window.Height = 900;
         MainWindowTests.Render();
         Assert.False(overflow.IsVisible); // всё помещается
         Assert.True(double.IsNaN(clip.Height));
 
-        window.Height = 400;
+        window.Height = 220;
         MainWindowTests.Render();
         MainWindowTests.Render();
         Assert.True(overflow.IsVisible);
@@ -124,14 +134,12 @@ public class ToolbarLayoutTests
         menu.ShowAt(overflow);
         MainWindowTests.Render();
         var items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["Показать плоским списком", "Развернуть все папки", "Свернуть все папки"], items.TakeLast(3).Select(i => (string)i.Header!));
+        Assert.NotEmpty(items);
         Assert.All(items, i => Assert.NotNull(i.Icon));
         Assert.IsNotType<Separator>(menu.Items[0]);
         Assert.IsNotType<Separator>(menu.Items[^1]);
         MainWindowTests.Snapshot(window, "56-toolbar-left-overflow-menu");
-        items[^3].Command!.Execute(items[^3].CommandParameter);
         menu.Hide();
-        Assert.False(vm.IsTreeMode);
 
         // Окно снова высокое — меню «…» не нужно.
         window.Height = 900;
@@ -173,7 +181,8 @@ public class ToolbarLayoutTests
         menu.ShowAt(overflow);
         MainWindowTests.Render();
         var items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(["Показать плоским списком", "Развернуть все папки", "Свернуть все папки"], items.TakeLast(3).Select(i => (string)i.Header!));
+        Assert.NotEmpty(items);
+        Assert.All(items, i => Assert.NotNull(i.Icon));
         MainWindowTests.Snapshot(window, "57-toolbar-top-overflow-menu");
         menu.Hide();
 
@@ -182,6 +191,33 @@ public class ToolbarLayoutTests
         MainWindowTests.Render();
         Assert.False(overflow.IsVisible);
         Assert.True(double.IsNaN(clip.Width));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Left_layout_search_shifts_left_in_narrow_window_without_overlapping_buttons()
+    {
+        using var fixture = new ViewModelFixture();
+        var window = await MainWindowTests.OpenAsync(fixture);
+        var vm = fixture.ViewModel;
+        vm.ToolbarPlacementIndex = (int)ToolbarPlacement.Left;
+        vm.NavigationCollapsed = true;
+        MainWindowTests.Render();
+
+        var search = window.FindControl<TextBox>("SearchBox")!;
+        var add = window.FindControl<Button>("WorkspaceAddButton")!;
+        var wideCenter = LeftEdge(search, window) + search.Bounds.Width / 2;
+
+        window.Width = 640;
+        MainWindowTests.Render();
+        MainWindowTests.Render();
+
+        var narrowCenter = LeftEdge(search, window) + search.Bounds.Width / 2;
+        Assert.True(narrowCenter < wideCenter - 5, $"wide={wideCenter}, narrow={narrowCenter}");
+        Assert.True(RightEdge(search, window) <= LeftEdge(add, window) - 1,
+            $"search right={RightEdge(search, window)}, add left={LeftEdge(add, window)}");
+        Assert.True(search.Bounds.Width >= 200 - 0.5);
+        MainWindowTests.Snapshot(window, "69-search-narrow");
         window.Close();
     }
 

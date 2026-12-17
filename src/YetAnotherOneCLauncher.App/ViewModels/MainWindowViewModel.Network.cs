@@ -170,7 +170,7 @@ public sealed partial class MainWindowViewModel
 
     /// <summary>Сколько баз не отвечает — для строки состояния.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasUnavailable))]
+    [NotifyPropertyChangedFor(nameof(HasUnavailable), nameof(HasStatusWarnings), nameof(StatusWarningCount))]
     public partial int UnavailableCount { get; private set; }
 
     public bool HasUnavailable => UnavailableCount > 0;
