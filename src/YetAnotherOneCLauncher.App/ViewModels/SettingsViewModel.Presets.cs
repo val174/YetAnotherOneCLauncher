@@ -54,6 +54,12 @@ public sealed partial class SettingsViewModel
     /// <summary>Вкладка «Данные»: копии, список и восстановление.</summary>
     public BackupsViewModel? Backups { get; }
 
+    /// <summary>Вкладка «Профили 1С»: общие настройки конфигуратора и шаблоны текста.</summary>
+    public ConfiguratorProfilesViewModel? ConfiguratorProfiles { get; }
+
+    /// <summary>Заголовок вкладки «Профили 1С».</summary>
+    public string ConfiguratorProfilesHeader => IsDirty ? "Профили 1С*" : "Профили 1С";
+
     /// <summary>Применить пресет к черновику настроек; сохранит его кнопка «Сохранить».</summary>
     [RelayCommand]
     private void ApplyPreset(UiPreset? preset)
@@ -363,8 +369,6 @@ public sealed partial class SettingsViewModel
         return safe.Length == 0 ? "preset" : safe;
     }
 }
-
-
 
 
 

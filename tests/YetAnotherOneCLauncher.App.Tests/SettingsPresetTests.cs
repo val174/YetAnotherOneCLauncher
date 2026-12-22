@@ -148,11 +148,14 @@ namespace YetAnotherOneCLauncher.App.Tests;
     public async Task All_settings_tabs_render_in_the_new_style()
     {
         using var fixture = new ViewModelFixture();
-        var form = new SettingsViewModel(new SettingsValues(), backups: fixture.ViewModel.Backups);
+        var form = new SettingsViewModel(
+            new SettingsValues(),
+            backups: fixture.ViewModel.Backups,
+            configuratorProfiles: fixture.ViewModel.ConfiguratorProfiles);
         var window = new SettingsWindow(form);
         window.Show();
         var tabs = window.FindControl<TabControl>("Tabs")!;
-        foreach (var name in new[] { "GeneralTab", "AppearanceTab", "HotKeysTab", "TemplatesTab", "AdminToolsTab", "DataTab" })
+        foreach (var name in new[] { "GeneralTab", "AppearanceTab", "HotKeysTab", "TemplatesTab", "AdminToolsTab", "ConfiguratorProfilesTab", "DataTab" })
         {
             tabs.SelectedItem = window.FindControl<TabItem>(name);
             MainWindowTests.Render();

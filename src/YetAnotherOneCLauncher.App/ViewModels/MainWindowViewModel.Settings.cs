@@ -51,7 +51,7 @@ public sealed partial class MainWindowViewModel
     [RelayCommand]
     private async Task OpenSettingsAsync()
     {
-        var settings = new SettingsViewModel(CurrentSettings, ShowAboutCommand, _toolIcons, _files, _dialogs, Backups)
+        var settings = new SettingsViewModel(CurrentSettings, ShowAboutCommand, _toolIcons, _files, _dialogs, Backups, ConfiguratorProfiles)
         {
             CheckForUpdatesCommand = CanCheckForUpdates ? CheckForUpdatesCommand : null,
             UpdateStatusText = UpdateStatusText,
@@ -137,5 +137,4 @@ public sealed partial class MainWindowViewModel
         (ListColumn.LastLaunch, "LastLaunch"),
     ];
 }
-
 

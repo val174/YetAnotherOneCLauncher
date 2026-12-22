@@ -60,8 +60,10 @@ try {
         '52-tags-tree.png'            = 'tags.png'
         '57-navigation-expanded.png' = 'workspace-navigation.png'
         '62-multi-select.png'        = 'multi-select.png'
+        '70-link-card.png'           = 'link-search.png'
         'settings-design.png'        = 'settings-appearance.png'
         'settings-presets.png'       = 'settings-presets.png'
+        'settings-ConfiguratorProfilesTab.png' = 'settings-configurator-profiles.png'
         'settings-data.png'          = 'settings-backups.png'
     }
 

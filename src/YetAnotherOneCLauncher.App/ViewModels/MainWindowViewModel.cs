@@ -8,6 +8,7 @@ using YetAnotherOneCLauncher.Core.Catalog;
 using YetAnotherOneCLauncher.Core.Editing;
 using YetAnotherOneCLauncher.Core.Launching;
 using YetAnotherOneCLauncher.Core.Model;
+using YetAnotherOneCLauncher.Core.Parsing;
 using YetAnotherOneCLauncher.Core.Platforms;
 using YetAnotherOneCLauncher.Core.Search;
 using YetAnotherOneCLauncher.Core.Settings;
@@ -82,6 +83,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Резервные копии: общий список для окна настроек и фоновой еженедельной копии.</summary>
     public BackupsViewModel Backups { get; }
+
+    /// <summary>Профили общих настроек конфигуратора 1С: сохранить, обновить снимок и применить.</summary>
+    public ConfiguratorProfilesViewModel ConfiguratorProfiles { get; }
+
     private readonly StartupCatalog? _startupCatalog;
     private readonly SynchronizationContext? _uiContext;
 
@@ -149,6 +154,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _paths = paths;
         _locator = locator;
         Backups = new BackupsViewModel(paths, settings, dialogs, files, processLauncher);
+        ConfiguratorProfiles = new ConfiguratorProfilesViewModel(paths, cacheUsage, dialogs, files, processLauncher);
 
         var ui = settings.Settings.Ui;
         IsTreeMode = ui.ViewMode == CatalogViewMode.Tree;
@@ -180,6 +186,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         HotKeys = HotKeyMap.FromSettings(ui.HotKeys);
+        Link = CreateLinkModel(new DetectedConnection());
         _suppressSettingsSync = false;
     }
 
@@ -371,9 +378,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool HasSearch => !string.IsNullOrWhiteSpace(SearchText);
 
     /// <summary>Дерево — только для всех баз и без поиска; результаты поиска, недавние и избранное — списком.</summary>
-    public bool ShowTree => IsTreeMode && !HasSearch && IsAllBasesMode && !HasTagFilter && SourceFilter == BaseSourceFilter.All;
+    public bool ShowTree => IsTreeMode && !HasSearch && !ShowLinkCard && IsAllBasesMode && !HasTagFilter && SourceFilter == BaseSourceFilter.All;
 
-    public bool ShowList => !ShowTree;
+    public bool ShowList => !ShowTree && !ShowLinkCard;
 
     [ObservableProperty]
     public partial TreeNodeViewModel? SelectedTreeItem { get; set; }
@@ -424,6 +431,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public partial FolderNodeViewModel? SelectedFolder { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanLaunchLink))]
     [NotifyCanExecuteChangedFor(
         nameof(LaunchEnterpriseCommand),
         nameof(LaunchDesignerCommand),
@@ -432,7 +440,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         nameof(LaunchWithParametersCommand),
         nameof(LaunchEnterpriseWithParametersCommand),
         nameof(LaunchDesignerWithParametersCommand),
-        nameof(ClearCacheAndLaunchCommand))]
+        nameof(ClearCacheAndLaunchCommand),
+        nameof(LaunchLinkEnterpriseCommand),
+        nameof(LaunchLinkDesignerCommand))]
     public partial bool IsLaunching { get; private set; }
 
     [ObservableProperty]
@@ -709,12 +719,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanLaunch))]
-    private Task LaunchEnterpriseAsync(InfoBaseViewModel? target) => LaunchAsync(target ?? SelectedInfoBase, LaunchMode.Enterprise);
+    private Task LaunchEnterpriseAsync(InfoBaseViewModel? target) =>
+        target is null && ShowLinkCard ? LaunchLinkAsync(LaunchMode.Enterprise) : LaunchAsync(target ?? SelectedInfoBase, LaunchMode.Enterprise);
 
     [RelayCommand(CanExecute = nameof(CanLaunch))]
-    private Task LaunchDesignerAsync(InfoBaseViewModel? target) => LaunchAsync(target ?? SelectedInfoBase, LaunchMode.Designer);
+    private Task LaunchDesignerAsync(InfoBaseViewModel? target) =>
+        target is null && ShowLinkCard ? LaunchLinkAsync(LaunchMode.Designer) : LaunchAsync(target ?? SelectedInfoBase, LaunchMode.Designer);
 
-    private bool CanLaunch(InfoBaseViewModel? target) => !IsLaunching && (target ?? SelectedInfoBase) is not null;
+    private bool CanLaunch(InfoBaseViewModel? target) =>
+        !IsLaunching && ((target ?? SelectedInfoBase) is not null || (target is null && ShowLinkCard));
 
     [RelayCommand(CanExecute = nameof(HasTarget))]
     private void ToggleFavorite(InfoBaseViewModel? target)
@@ -1274,8 +1287,27 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ListItems.Clear();
         SearchCounterText = string.Empty;
         ShowNothingFound = false;
+        UpdateLinkState();
+        if (ShowLinkCard)
+        {
+            return;
+        }
+
         if (_catalog is null)
         {
+            return;
+        }
+
+        // Ссылка на базу из списка: фильтр по ней, независимо от выбранного раздела и отбора.
+        if (_linkMatches.Count > 0)
+        {
+            foreach (var infoBase in _linkMatches)
+            {
+                ListItems.Add(new BaseListItemViewModel(infoBase, [new TextSegment(infoBase.Name, false)], isStripe: ListItems.Count % 2 == 1));
+            }
+
+            SearchCounterText = $"{ListItems.Count} из {_bases.Count}";
+            NotifyNavigationCounts();
             return;
         }
 

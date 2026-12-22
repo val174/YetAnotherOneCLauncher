@@ -139,13 +139,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         IAdminToolIconSource? toolIcons = null,
         IFileDialogService? files = null,
         IDialogService? dialogs = null,
-        BackupsViewModel? backups = null)
+        BackupsViewModel? backups = null,
+        ConfiguratorProfilesViewModel? configuratorProfiles = null)
     {
         ArgumentNullException.ThrowIfNull(original);
         _original = original;
         _dialogs = dialogs;
         _files = files;
         Backups = backups;
+        ConfiguratorProfiles = configuratorProfiles;
         ShowAboutCommand = showAbout;
 
         AfterLaunchIndex = original.AfterLaunchIndex;
@@ -517,7 +519,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private void OnOwnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(IsDirty) or nameof(Title) or nameof(GeneralHeader) or nameof(AppearanceHeader)
-            or nameof(HotKeysHeader) or nameof(TemplatesHeader) or nameof(IsTemplatesDirty) or nameof(AdminToolsHeader) or nameof(IsAdminToolsDirty) or nameof(IsGeneralDirty) or nameof(IsAppearanceDirty) or nameof(IsHotKeysDirty) or nameof(RowLaunchHint) or nameof(DataHeader))
+            or nameof(HotKeysHeader) or nameof(TemplatesHeader) or nameof(IsTemplatesDirty) or nameof(AdminToolsHeader) or nameof(IsAdminToolsDirty) or nameof(IsGeneralDirty) or nameof(IsAppearanceDirty) or nameof(IsHotKeysDirty) or nameof(RowLaunchHint) or nameof(DataHeader) or nameof(ConfiguratorProfilesHeader))
         {
             return;
         }
@@ -546,10 +548,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(TemplatesHeader));
         OnPropertyChanged(nameof(AdminToolsHeader));
         OnPropertyChanged(nameof(DataHeader));
+        OnPropertyChanged(nameof(ConfiguratorProfilesHeader));
     }
 }
-
-
 
 
 

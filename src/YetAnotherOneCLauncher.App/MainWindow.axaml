@@ -787,7 +787,41 @@
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Padding" Value="12,10" />
       <Setter Property="Width" Value="360" />
-    </Style>  </Window.Styles>
+    </Style>
+    <!-- Карточка перехода по ссылке из строки поиска: показывается вместо списка, пока ссылки нет в списках. -->
+    <Style Selector="Border.linkCard">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="24,20" />
+      <Setter Property="MaxWidth" Value="620" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.linkCard TextBlock.linkLabel">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Opacity" Value="0.7" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style Selector="Border.linkCard TextBlock.linkHint">
+      <Setter Property="FontSize" Value="{StaticResource SmallFontSize}" />
+      <Setter Property="Opacity" Value="0.65" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.linkCard TextBlock.linkHint.warning">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="Foreground" Value="#C57C00" />
+    </Style>
+    <Style Selector="Border.linkCard Border.linkDetection">
+      <Setter Property="Background" Value="#1A378ADD" />
+      <Setter Property="BorderBrush" Value="#4D378ADD" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14,10" />
+    </Style>
+  </Window.Styles>
 
   <DockPanel>
     <!-- Верхняя строка — она же заголовок окна (задача #31): [скрыть/показать панель слева] [панель команд, если сверху]
@@ -974,8 +1008,8 @@
       <Grid x:Name="SearchHost" ColumnDefinitions="*,Auto,0" Margin="8,0">
       <TextBox x:Name="SearchBox" Grid.Column="1" VerticalAlignment="Center"
                Text="{Binding SearchText}"
-               PlaceholderText="{Binding HotKeys.FocusSearchSuffix, StringFormat='Поиск: имя, сервер, путь{0}'}"
-               ToolTip.Tip="Поиск по имени, серверу и пути; можно набирать в любой раскладке">
+               PlaceholderText="{Binding HotKeys.FocusSearchSuffix, StringFormat='Поиск или ссылка на базу{0}'}"
+               ToolTip.Tip="Поиск по имени, серверу и пути; можно вставить ссылку на базу: адрес из браузера, строку подключения, путь или «сервер\база»">
         <TextBox.InnerRightContent>
           <StackPanel Orientation="Horizontal" Spacing="4">
             <TextBlock Classes="secondary" Text="{Binding SearchCounterText}" FontSize="11" VerticalAlignment="Center"
@@ -2202,6 +2236,138 @@
                  IsVisible="{Binding ShowNothingFound}" IsHitTestVisible="False" />
     </Panel>
     </DockPanel>
+
+    <!-- Переход по ссылке из строки поиска: для новой базы список заменяется карточкой. -->
+    <Border x:Name="LinkCardHost" Grid.ColumnSpan="3" ZIndex="5" IsVisible="{Binding ShowLinkCard}"
+            Background="{DynamicResource SystemControlBackgroundAltHighBrush}" Padding="16">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <Border Classes="linkCard" Margin="0,8">
+          <StackPanel Spacing="14">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Text="Esc — вернуться к списку" Classes="secondary" FontSize="11.5"
+                         VerticalAlignment="Center" />
+              <StackPanel Spacing="2">
+                <TextBlock Text="Перейти по ссылке" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="Ссылка распознана. Запустите базу или добавьте её в список." Classes="secondary" FontSize="12.3" />
+              </StackPanel>
+            </DockPanel>
+
+            <Border Classes="linkDetection">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Panel Width="24" Height="24" VerticalAlignment="Center">
+                  <c:ToolIcon IsVisible="{Binding Link.IsWeb}" Width="22" Height="22" Brush="{DynamicResource IconViewBrush}"
+                              Data="M 8,1.5 A 6.5,6.5 0 1 1 7.99,1.5 Z M 1.5,8 L 14.5,8 M 8,1.5 A 4.2,6.5 0 1 1 7.99,1.5 Z" />
+                  <c:ToolIcon IsVisible="{Binding Link.IsFile}" Width="22" Height="22" Brush="{DynamicResource IconFolderBrush}"
+                              Data="{StaticResource FolderIconGeometry}" />
+                  <c:ToolIcon IsVisible="{Binding Link.IsServer}" Width="22" Height="22" Brush="{DynamicResource IconClusterBrush}"
+                              Data="{StaticResource ClusterIconGeometry}" />
+                </Panel>
+                <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Text="{Binding Link.KindTitle}" FontWeight="SemiBold" FontSize="14" />
+                  <TextBlock Text="{Binding Link.Address}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <c:ToolIcon Width="14" Height="14" Brush="{DynamicResource IconAddBrush}" Data="M 2.5,8.5 L 6.5,12.5 L 13.5,4" />
+                  <TextBlock Text="формат определён" FontSize="11.5" Foreground="{DynamicResource IconAddBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <CheckBox x:Name="LinkAddToListCheckBox" IsChecked="{Binding Link.AddToList, Mode=TwoWay}"
+                      Content="Добавить базу в список" FontWeight="SemiBold" />
+
+            <StackPanel Spacing="10" IsVisible="{Binding Link.AddToList}">
+              <Grid ColumnDefinitions="*,16,*">
+                <StackPanel>
+                  <TextBlock Classes="linkLabel" Text="Название" />
+                  <TextBox x:Name="LinkNameBox" Text="{Binding Link.Name}" />
+                  <TextBlock Classes="linkHint warning" Text="{Binding Link.NameTakenHint}"
+                             IsVisible="{Binding Link.IsNameTakenHintVisible}" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Classes="linkLabel" Text="Группа" />
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="…" MinWidth="30" Padding="8,4" Margin="6,0,0,0"
+                            Command="{Binding Link.ChooseGroupCommand}" ToolTip.Tip="Выбрать группу или создать новую" />
+                    <Button DockPanel.Dock="Right" MinWidth="30" Padding="6,4" Margin="6,0,0,0"
+                            IsVisible="{Binding Link.HasGroup}" Command="{Binding Link.ClearGroupCommand}"
+                            ToolTip.Tip="Очистить: база будет в корне списка">
+                      <c:ToolIcon Width="12" Height="12" StrokeThickness="1.6" Brush="{DynamicResource IconDeleteBrush}"
+                                  Data="M 3,3 L 13,13 M 13,3 L 3,13" />
+                    </Button>
+                    <TextBox Text="{Binding Link.FolderText, Mode=OneWay}" IsReadOnly="True" Cursor="Hand"
+                             ToolTip.Tip="{Binding Link.FolderPathTip}" />
+                  </DockPanel>
+                </StackPanel>
+              </Grid>
+
+              <StackPanel>
+                <TextBlock Classes="linkLabel" Text="Метки" />
+                <Border BorderBrush="{DynamicResource TextControlBorderBrush}" BorderThickness="1" CornerRadius="4"
+                        Padding="6,4" MinHeight="36">
+                  <WrapPanel VerticalAlignment="Center">
+                    <ItemsControl ItemsSource="{Binding Link.TagChips}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TagChipViewModel">
+                          <Border Classes="tagChip" c:TagChip.Color="{Binding Color}" Margin="0,2,4,2">
+                            <StackPanel Orientation="Horizontal">
+                              <TextBlock Text="{Binding Name}" />
+                              <Button Classes="tagRemove" Content="✕" FontSize="10" ToolTip.Tip="Снять метку"
+                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Link.RemoveTagCommand}"
+                                      CommandParameter="{Binding Name}" />
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button x:Name="LinkAddTagButton" Classes="bare" Content="+ Добавить" Background="Transparent"
+                            Padding="6,2" Margin="0,2" Foreground="{DynamicResource SystemControlHighlightAccentBrush}"
+                            ToolTip.Tip="Поставить метку: из имеющихся или новую">
+                      <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedLeft">
+                          <local:TagPickerView DataContext="{Binding Link.TagPicker}" />
+                        </Flyout>
+                      </Button.Flyout>
+                    </Button>
+                  </WrapPanel>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+
+            <Border IsVisible="{Binding Link.HasError}" Padding="8" CornerRadius="4" Background="#33E81123">
+              <SelectableTextBlock Text="{Binding Link.Error}" TextWrapping="Wrap" />
+            </Border>
+
+            <Border Height="1" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+
+            <DockPanel>
+              <TextBlock Text="Enter — 1С: Предприятие" Classes="secondary" FontSize="11.5" VerticalAlignment="Center" />
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button x:Name="LinkDesignerButton" MinWidth="140" Command="{Binding LaunchLinkDesignerCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <c:ToolIcon Width="16" Height="16" Data="{StaticResource DesignerIconGeometry}" />
+                    <TextBlock Text="Конфигуратор" />
+                  </StackPanel>
+                </Button>
+                <Button x:Name="LinkEnterpriseButton" Classes="accent" MinWidth="170" IsDefault="True"
+                        Command="{Binding LaunchLinkEnterpriseCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <c:ToolIcon Width="16" Height="16" Data="{StaticResource EnterpriseIconGeometry}"
+                                SolidData="{StaticResource EnterpriseIconGeometry}" />
+                    <TextBlock Text="1С: Предприятие" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+      </ScrollViewer>
+    </Border>
 
     <!-- Ошибка запуска — карточка в правом верхнем углу; успешный запуск её не показывает. -->
     <Border x:Name="ErrorToast" Grid.ColumnSpan="3" Classes="errorToast" IsVisible="{Binding IsErrorToastVisible}"
