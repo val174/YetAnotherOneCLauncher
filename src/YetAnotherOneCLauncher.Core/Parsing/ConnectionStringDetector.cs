@@ -45,6 +45,18 @@ public sealed record DetectedConnection
 
     /// <summary>Распознано, но данных не хватает (например, нет имени базы в кластере).</summary>
     public bool IsIncomplete { get; init; }
+
+    /// <summary>
+    /// Строка подключения для найденной базы: вставленная как есть (с дополнительными ключами) либо
+    /// построенная по распознанному адресу, пути или паре «сервер\база».
+    /// </summary>
+    public ConnectionString? BuildConnection() => Connection ?? Kind switch
+    {
+        ConnectionKind.File => ConnectionString.ForFile(FilePath),
+        ConnectionKind.Server when Server.Length > 0 && InfobaseName.Length > 0 => ConnectionString.ForServer(Server, InfobaseName),
+        ConnectionKind.Web when WebUrl.Length > 0 => ConnectionString.ForWeb(WebUrl),
+        _ => null,
+    };
 }
 
 /// <summary>

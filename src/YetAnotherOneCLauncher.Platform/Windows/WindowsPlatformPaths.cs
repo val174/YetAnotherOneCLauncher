@@ -45,6 +45,7 @@ public sealed class WindowsPlatformPaths : IPlatformPaths
         ];
 
         DefaultTemplatesDirectory = Path.Combine(roaming, "1C", "1cv8", "tmplts");
+        ConfiguratorProfilesDirectory = Path.Combine(roaming, "1C", "1cv8");
         AppDataDirectory = Path.Combine(roaming, PlatformServices.AppFolderName);
     }
 
@@ -59,6 +60,8 @@ public sealed class WindowsPlatformPaths : IPlatformPaths
     public IReadOnlyList<CacheRoot> InfoBaseCacheRoots { get; }
 
     public string DefaultTemplatesDirectory { get; }
+
+    public string ConfiguratorProfilesDirectory { get; }
 
     public string AppDataDirectory { get; }
 }
