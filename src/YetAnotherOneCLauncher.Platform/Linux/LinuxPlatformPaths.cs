@@ -30,6 +30,7 @@ public sealed class LinuxPlatformPaths : IPlatformPaths
         // В Linux кэш и локальные настройки базы лежат в одном каталоге.
         InfoBaseCacheRoots = [new CacheRoot(Path.Combine(home, ".1cv8", "1C", "1cv8"), CacheLocation.Local)];
         DefaultTemplatesDirectory = Path.Combine(home, ".1cv8", "1C", "1cv8", "tmplts");
+        ConfiguratorProfilesDirectory = Path.Combine(home, ".1cv8", "1C", "1cv8");
 
         var configHome = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
         if (string.IsNullOrWhiteSpace(configHome))
@@ -51,6 +52,8 @@ public sealed class LinuxPlatformPaths : IPlatformPaths
     public IReadOnlyList<CacheRoot> InfoBaseCacheRoots { get; }
 
     public string DefaultTemplatesDirectory { get; }
+
+    public string ConfiguratorProfilesDirectory { get; }
 
     public string AppDataDirectory { get; }
 }

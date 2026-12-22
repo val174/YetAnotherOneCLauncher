@@ -14,7 +14,7 @@ public sealed partial class MainWindowViewModel
     private const string ListTitle = "Список баз";
 
     /// <summary>Добавлять записи можно в личный список — и только в режиме «Все базы».</summary>
-    public bool CanEditList => _store is not null && IsAllBasesMode;
+    public bool CanEditList => _store is not null && IsAllBasesMode && !ShowLinkCard;
 
     [RelayCommand(CanExecute = nameof(CanEditList))]
     private async Task AddBaseAsync()

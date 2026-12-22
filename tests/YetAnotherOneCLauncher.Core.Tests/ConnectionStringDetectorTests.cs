@@ -106,6 +106,20 @@ public class ConnectionStringDetectorTests
         Assert.Equal("http://web/buh", connection.WebUrl);
     }
 
+    [Theory]
+    [InlineData("https://web.example/retail/ru_RU/#e1cib/app", "ws:https://web.example/retail")]
+    [InlineData(@"c:\bases\buh", @"file:c:\bases\buh")]
+    [InlineData(@"srv1c\buh", "srvr:srv1c|buh")]
+    public void Builds_connection_for_direct_link_without_connection_string(string text, string normalizedKey)
+    {
+        var detected = ConnectionStringDetector.Detect(text);
+
+        var connection = detected.BuildConnection();
+
+        Assert.NotNull(connection);
+        Assert.Equal(normalizedKey, connection.ToNormalizedKey());
+    }
+
     [Fact]
     public void Command_line_connection_string_is_parsed()
     {

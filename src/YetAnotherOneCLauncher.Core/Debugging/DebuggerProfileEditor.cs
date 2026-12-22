@@ -44,6 +44,7 @@ public sealed record DebuggerProfileEditResult(
 /// Точечное редактирование параметра типа отладки в <c>%APPDATA%\1C\1cv8\&lt;GUID&gt;\1Cv8.pfl</c>
 /// (Windows, конфигуратор 8.3.22+). Поддерживаются структурированный формат профиля 1С
 /// (объект <c>debug</c> с вложенным <c>{"S","http"}</c>) и старый построчный формат <c>[debug]</c>.
+/// Пустой или отсутствующий блок <c>debug</c> заполняется целиком настройками отладки.
 /// Меняется только строковое значение параметра; остальные байты сохраняются, кодировка, BOM и переводы строк не меняются.
 /// На Linux функциональность скрыта: <see cref="IsSupported"/> = <c>false</c>, методы бросают
 /// <see cref="PlatformNotSupportedException"/>.
@@ -235,6 +236,25 @@ public static partial class DebuggerProfileEditor
                 .ConfigureAwait(false);
         }
 
+        if (scan.Matches.Count == 0 && !scan.HasDebugSection)
+        {
+            var missingWarning = RecentWriteWarning(fullPath);
+            if (!TryAddDebugSection(text, newValue, decoded.Format.NewLine, out var filledText, out var addError))
+            {
+                return Complete(Failure(fullPath, null, null, addError + " Файл не изменён.", options), options.Logger);
+            }
+
+            if (options.DryRun)
+            {
+                return Complete(new DebuggerProfileEditResult(
+                    true, fullPath, null, "debuggerType", null, newValue, false, true, null, missingWarning), options.Logger);
+            }
+
+            return await WriteProfileAsync(
+                fullPath, filledText, decoded.Format, "debuggerType", null, newValue, missingWarning, options, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         if (scan.Matches.Count == 0)
         {
             var message = scan.HasDebugSection
@@ -365,15 +385,18 @@ public static partial class DebuggerProfileEditor
 
     private static ScanResult Scan(string text)
     {
+        return IsStructuredProfile(text) ? ScanStructured(text) : ScanIni(text);
+    }
+
+    private static bool IsStructuredProfile(string text)
+    {
         var start = 0;
         while (start < text.Length && (char.IsWhiteSpace(text[start]) || text[start] == '\uFEFF'))
         {
             start++;
         }
 
-        return start < text.Length && text[start] == '{'
-            ? ScanStructured(text)
-            : ScanIni(text);
+        return start < text.Length && text[start] == '{';
     }
 
     private static ScanResult ScanIni(string text)
@@ -793,6 +816,186 @@ public static partial class DebuggerProfileEditor
         + "{\"S\",\"\"},\"DbgsUserName\"," + newLine
         + "{\"S\",\"\"},\"DbgsPassword\"," + newLine
         + "{\"S\",\"\"},\"\"}";
+
+    private static string BuildStructuredDebugBlock(string target, string newLine) =>
+        "{\"debug\"," + newLine
+        + BuildDebugSettingsTemplate(target, newLine) + "," + newLine
+        + "{" + newLine
+        + "{\"\"}" + newLine
+        + "}" + newLine
+        + "}";
+
+    private static bool TryAddDebugSection(
+        string text,
+        string target,
+        string newLine,
+        out string filledText,
+        out string error)
+    {
+        filledText = text;
+        error = string.Empty;
+        if (IsStructuredProfile(text))
+        {
+            if (!TryFindStructuredDebugInsertionPoint(text, out var insertAt, out var leadingComma, out var trailingComma, out var findError))
+            {
+                error = findError!;
+                return false;
+            }
+
+            var block = BuildStructuredDebugBlock(target, newLine);
+            var insertion = (leadingComma ? "," + newLine : string.Empty)
+                + block
+                + (trailingComma ? "," + newLine : string.Empty);
+            filledText = string.Concat(text.AsSpan(0, insertAt), insertion, text.AsSpan(insertAt));
+            return true;
+        }
+
+        var iniBlock = "[debug]" + newLine
+            + "debuggerType=" + target + newLine;
+        if (text.Length == 0)
+        {
+            filledText = iniBlock;
+            return true;
+        }
+
+        var separator = text.EndsWith('\n') || text.EndsWith('\r')
+            ? newLine
+            : newLine + newLine;
+        filledText = text + separator + iniBlock;
+        return true;
+    }
+
+    /// <summary>
+    /// Находит место для вставки полного блока debug в структурированный профиль:
+    /// перед завершающим элементом <c>{""}</c> или после последнего элемента списка настроек.
+    /// </summary>
+    private static bool TryFindStructuredDebugInsertionPoint(
+        string text,
+        out int insertAt,
+        out bool leadingComma,
+        out bool trailingComma,
+        out string? error)
+    {
+        insertAt = -1;
+        leadingComma = false;
+        trailingComma = false;
+        error = null;
+
+        var pos = 0;
+        var root = ReadProfileToken(text, ref pos);
+        if (root.Kind != ProfileTokenKind.OpenBrace)
+        {
+            error = "Файл профиля 1С повреждён: не найден корневой объект.";
+            return false;
+        }
+
+        var header = ReadProfileToken(text, ref pos);
+        if (header.Kind != ProfileTokenKind.OpenBrace)
+        {
+            error = "Файл профиля 1С повреждён: не найден заголовок корневого объекта.";
+            return false;
+        }
+
+        SkipObjectAfterOpen(text, ref pos);
+        var headerSeparator = ReadProfileToken(text, ref pos);
+        if (headerSeparator.Kind != ProfileTokenKind.Comma)
+        {
+            error = "Файл профиля 1С повреждён: неожиданный формат корневого объекта.";
+            return false;
+        }
+
+        var body = ReadProfileToken(text, ref pos);
+        if (body.Kind != ProfileTokenKind.OpenBrace)
+        {
+            error = "Файл профиля 1С повреждён: не найден список настроек.";
+            return false;
+        }
+
+        var entries = new List<(int Start, int End, bool IsEmpty)>();
+        var bodyClosed = false;
+        while (true)
+        {
+            var item = ReadProfileToken(text, ref pos);
+            if (item.Kind == ProfileTokenKind.CloseBrace)
+            {
+                bodyClosed = true;
+                break;
+            }
+
+            if (item.Kind != ProfileTokenKind.OpenBrace)
+            {
+                error = "Файл профиля 1С повреждён: неожиданный элемент списка настроек.";
+                return false;
+            }
+
+            var entryStart = item.Start;
+            var probe = pos;
+            var key = ReadProfileToken(text, ref probe);
+            var isEmptyKey = false;
+            if (key.Kind == ProfileTokenKind.String)
+            {
+                var afterKey = ReadProfileToken(text, ref probe);
+                isEmptyKey = key.Text?.Length == 0 && afterKey.Kind == ProfileTokenKind.CloseBrace;
+            }
+
+            SkipObjectAfterOpen(text, ref pos);
+            entries.Add((entryStart, pos, isEmptyKey));
+
+            var separator = ReadProfileToken(text, ref pos);
+            if (separator.Kind == ProfileTokenKind.Comma)
+            {
+                continue;
+            }
+
+            if (separator.Kind == ProfileTokenKind.CloseBrace)
+            {
+                bodyClosed = true;
+                break;
+            }
+
+            error = "Файл профиля 1С повреждён: неожиданный разделитель в списке настроек.";
+            return false;
+        }
+
+        if (!bodyClosed)
+        {
+            error = "Файл профиля 1С повреждён: список настроек не закрыт.";
+            return false;
+        }
+
+        var rootClose = ReadProfileToken(text, ref pos);
+        if (rootClose.Kind != ProfileTokenKind.CloseBrace)
+        {
+            error = "Файл профиля 1С повреждён: корневой объект не закрыт.";
+            return false;
+        }
+
+        if (ReadProfileToken(text, ref pos).Kind != ProfileTokenKind.End)
+        {
+            error = "Файл профиля 1С повреждён: лишние данные после корневого объекта.";
+            return false;
+        }
+
+        if (entries.Count == 0)
+        {
+            insertAt = body.End;
+            return true;
+        }
+
+        var last = entries[^1];
+        if (last.IsEmpty)
+        {
+            insertAt = last.Start;
+            trailingComma = true;
+        }
+        else
+        {
+            insertAt = last.End;
+            leadingComma = true;
+        }
+
+        return true;
+    }
 
     private static async Task<DebuggerProfileEditResult> WriteProfileAsync(
         string fullPath,

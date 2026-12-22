@@ -375,6 +375,129 @@ public class DebuggerProfileEditorTests
     }
 
     [Fact]
+    public async Task Missing_structured_debug_section_is_added_with_all_settings()
+    {
+        if (!DebuggerProfileEditor.IsSupported) return;
+        using var temp = new TempDirectory();
+        var profile = CopyFixture(temp, "1Cv8-debug-structured-no-debug.pfl");
+        var original = File.ReadAllBytes(profile);
+
+        var result = await DebuggerProfileEditor.UpdateDebuggerTypeAsync(profile, "tcp");
+
+        Assert.True(result.Success, result.Error);
+        Assert.True(result.Changed);
+        Assert.True(result.WouldChange);
+        Assert.Equal("debuggerType", result.ParameterName);
+        Assert.Null(result.OldValue);
+        Assert.Equal("tcp", result.NewValue);
+        Assert.Equal(
+            Fixtures.Read("1Cv8-debug-structured-empty-filled-tcp.pfl"),
+            File.ReadAllBytes(profile));
+        Assert.Equal(original, File.ReadAllBytes(result.BackupPath!));
+        var format = TextFileCodec.Decode(File.ReadAllBytes(profile)).Format;
+        Assert.Equal(TextEncodingKind.Utf8, format.EncodingKind);
+        Assert.True(format.HasBom);
+        Assert.Equal("\r\n", format.NewLine);
+
+        var second = await DebuggerProfileEditor.UpdateDebuggerTypeAsync(profile, "tcp");
+        Assert.True(second.Success, second.Error);
+        Assert.False(second.Changed);
+        Assert.False(second.WouldChange);
+        Assert.Equal("tcp", second.OldValue);
+        Assert.Null(second.BackupPath);
+        Assert.Single(Backups(profile));
+    }
+
+    [Fact]
+    public async Task Missing_structured_debug_section_dry_run_does_not_write()
+    {
+        if (!DebuggerProfileEditor.IsSupported) return;
+        using var temp = new TempDirectory();
+        var profile = CopyFixture(temp, "1Cv8-debug-structured-no-debug.pfl");
+        var original = File.ReadAllBytes(profile);
+
+        var result = await DebuggerProfileEditor.UpdateDebuggerTypeAsync(
+            profile, "http", new DebuggerProfileEditOptions { DryRun = true });
+
+        Assert.True(result.Success, result.Error);
+        Assert.True(result.DryRun);
+        Assert.False(result.Changed);
+        Assert.True(result.WouldChange);
+        Assert.Null(result.OldValue);
+        Assert.Equal("http", result.NewValue);
+        Assert.Null(result.BackupPath);
+        Assert.Equal(original, File.ReadAllBytes(profile));
+        Assert.Empty(Backups(profile));
+    }
+
+    [Fact]
+    public async Task Missing_structured_debug_section_is_added_after_last_entry_when_no_terminator()
+    {
+        if (!DebuggerProfileEditor.IsSupported) return;
+        using var temp = new TempDirectory();
+        var profile = temp.Combine("1Cv8.pfl");
+        var originalText = "{\r\n{\"\"},\r\n{\r\n{\"Other\",\r\n{\"S\",\"keep\"}}\r\n}\r\n}";
+        await File.WriteAllTextAsync(profile, originalText, new UTF8Encoding(false));
+
+        var result = await DebuggerProfileEditor.UpdateDebuggerTypeAsync(profile, "http");
+
+        Assert.True(result.Success, result.Error);
+        Assert.True(result.Changed);
+        var text = TextFileCodec.Decode(File.ReadAllBytes(profile)).Text;
+        Assert.StartsWith("{\r\n{\"\"},\r\n{\r\n{\"Other\",\r\n{\"S\",\"keep\"}},\r\n{\"debug\",\r\n", text, StringComparison.Ordinal);
+        Assert.Contains("\"debuggerType\",\r\n{\"S\",\"http\"}", text, StringComparison.Ordinal);
+        Assert.Contains("\"localDebugServerPortRanges\",", text, StringComparison.Ordinal);
+        Assert.Contains("\"DbgsPassword\",", text, StringComparison.Ordinal);
+        Assert.EndsWith("}\r\n}\r\n}", text, StringComparison.Ordinal);
+        Assert.Equal(originalText, TextFileCodec.Decode(File.ReadAllBytes(result.BackupPath!)).Text);
+    }
+
+    [Fact]
+    public async Task Missing_ini_debug_section_is_appended_with_full_section()
+    {
+        if (!DebuggerProfileEditor.IsSupported) return;
+        using var temp = new TempDirectory();
+        var profile = temp.Combine("1Cv8.pfl");
+        var originalText = "[General]\r\nVersion=8.3.20\r\n\r\n[Other]\r\nKeep=1\r\n";
+        await File.WriteAllTextAsync(profile, originalText, new UTF8Encoding(false));
+
+        var result = await DebuggerProfileEditor.UpdateDebuggerTypeAsync(profile, "tcp");
+
+        Assert.True(result.Success, result.Error);
+        Assert.True(result.Changed);
+        Assert.Equal("debuggerType", result.ParameterName);
+        Assert.Null(result.OldValue);
+        Assert.Equal("tcp", result.NewValue);
+        var expectedText = originalText + "\r\n[debug]\r\ndebuggerType=tcp\r\n";
+        Assert.Equal(expectedText, TextFileCodec.Decode(File.ReadAllBytes(profile)).Text);
+        Assert.Equal(originalText, TextFileCodec.Decode(File.ReadAllBytes(result.BackupPath!)).Text);
+
+        var second = await DebuggerProfileEditor.UpdateDebuggerTypeAsync(profile, "tcp");
+        Assert.True(second.Success, second.Error);
+        Assert.False(second.Changed);
+        Assert.Equal("tcp", second.OldValue);
+        Assert.Single(Backups(profile));
+    }
+
+    [Fact]
+    public async Task Broken_structured_profile_without_debug_reports_error_and_does_not_write()
+    {
+        if (!DebuggerProfileEditor.IsSupported) return;
+        using var temp = new TempDirectory();
+        var profile = temp.Combine("1Cv8.pfl");
+        var originalText = "{\r\n{\"\"},\r\n{\r\n{\"Other\",\r\n{\"S\",\"keep\"}}";
+        await File.WriteAllTextAsync(profile, originalText, new UTF8Encoding(false));
+        var original = File.ReadAllBytes(profile);
+
+        var result = await DebuggerProfileEditor.UpdateDebuggerTypeAsync(profile, "tcp");
+
+        Assert.False(result.Success);
+        Assert.Contains("повреждён", result.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(original, File.ReadAllBytes(profile));
+        Assert.Empty(Backups(profile));
+    }
+
+    [Fact]
     public async Task Invalid_target_is_rejected_without_write()
     {
         if (!DebuggerProfileEditor.IsSupported) return;

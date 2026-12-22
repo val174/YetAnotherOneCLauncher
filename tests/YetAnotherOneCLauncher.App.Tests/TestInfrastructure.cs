@@ -272,6 +272,7 @@ internal sealed class FakePaths : IPlatformPaths
     public FakePaths(string personalListPath)
     {
         PersonalInfoBaseListPath = personalListPath;
+        ConfiguratorProfilesDirectory = Path.Combine(Path.GetDirectoryName(personalListPath)!, "1C", "1cv8");
     }
 
     public string PersonalInfoBaseListPath { get; }
@@ -285,6 +286,8 @@ internal sealed class FakePaths : IPlatformPaths
     public IReadOnlyList<Core.Cache.CacheRoot> InfoBaseCacheRoots { get; set; } = [];
 
     public string DefaultTemplatesDirectory { get; set; } = string.Empty;
+
+    public string ConfiguratorProfilesDirectory { get; set; }
 
     public string AppDataDirectory => Path.GetDirectoryName(PersonalInfoBaseListPath)!;
 }

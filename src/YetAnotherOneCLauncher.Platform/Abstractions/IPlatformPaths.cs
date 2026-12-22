@@ -22,6 +22,9 @@ public interface IPlatformPaths
     /// <summary>Каталог шаблонов конфигураций по умолчанию (как у штатного стартера).</summary>
     string DefaultTemplatesDirectory { get; }
 
+    /// <summary>Каталог общих пользовательских профилей конфигуратора 1С (<c>1cv8.pfl</c>, <c>1cv8cmn.pfl</c>).</summary>
+    string ConfiguratorProfilesDirectory { get; }
+
     /// <summary>Корневые каталоги кэша баз (внутри — подкаталоги с именами по ID базы).</summary>
     IReadOnlyList<CacheRoot> InfoBaseCacheRoots { get; }
 

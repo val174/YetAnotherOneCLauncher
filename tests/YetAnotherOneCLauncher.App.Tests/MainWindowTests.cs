@@ -1399,6 +1399,36 @@ public class MainWindowTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public async Task Link_in_search_shows_card_and_enter_adds_and_launches()
+    {
+        using var fixture = new ViewModelFixture();
+        var window = await OpenAsync(fixture);
+
+        window.KeyTextInput("https://server/buh/ru_RU/#e1cib/app");
+        Render();
+
+        Assert.True(window.FindControl<Border>("LinkCardHost")!.IsEffectivelyVisible);
+        Assert.False(window.FindControl<ListBox>("CatalogList")!.IsEffectivelyVisible);
+        Assert.Equal("buh", window.FindControl<TextBox>("LinkNameBox")!.Text);
+        Assert.True(fixture.ViewModel.ShowLinkCard);
+        fixture.ViewModel.Link.Folder = "/Рабочие";
+        fixture.ViewModel.Link.TagPicker.PickCommand.Execute("бух");
+        fixture.ViewModel.Link.TagPicker.PickCommand.Execute("прод");
+        Render();
+        Snapshot(window, "70-link-card");
+
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await WaitAsync(() => fixture.Processes.Started.Count > 0);
+        Render();
+
+        Assert.Single(fixture.Processes.Started);
+        Assert.False(fixture.ViewModel.ShowLinkCard);
+        Assert.Equal("buh", fixture.ViewModel.SelectedInfoBase?.Name);
+        Assert.Equal("buh", Assert.Single(fixture.ViewModel.ListItems).Base.Name);
+        window.Close();
+    }
+
     internal static async Task<MainWindow> OpenAsync(ViewModelFixture fixture)
     {
         // Настоящее окно применяет тему через Application; в тестах — через подделку, поэтому ставим вручную.
@@ -1454,5 +1484,3 @@ public class MainWindowTests
         window.CaptureRenderedFrame()?.Save(Path.Combine(directory, name + ".png"), PngBitmapEncoderOptions.Default);
     }
 }
-
-
