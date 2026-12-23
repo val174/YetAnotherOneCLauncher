@@ -3,6 +3,11 @@
 Формат — по мотивам [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — по тегам GitHub.
 Полные описания и файлы релизов: [github.com/val174/YetAnotherOneCLauncher/releases](https://github.com/val174/YetAnotherOneCLauncher/releases).
 
+## [0.6.1] — 2026-12-23
+
+### Изменено
+- Профили настроек конфигуратора 1С сохраняются одним ZIP-архивом (`manifest.json`, `files/`, `templates/`), по умолчанию `onec-user-profile.zip`; прежние версии хранятся рядом отдельными файлами, не более трёх. Снимки-каталоги прежнего формата поддерживаются только для восстановления.
+
 ## [0.6.0] — 2026-12-22
 
 ### Добавлено
@@ -86,6 +91,7 @@
 
 Первая версия: чтение списков 1С (`ibases.v8i`, `1cestart.cfg`), поиск и запуск баз в «1С: Предприятие» и «Конфигуратор», главное окно с избранным и недавними, выбор версии платформы.
 
+[0.6.1]: https://github.com/val174/YetAnotherOneCLauncher/releases/tag/0.6.1
 [0.6.0]: https://github.com/val174/YetAnotherOneCLauncher/releases/tag/0.6.0
 [0.5.0]: https://github.com/val174/YetAnotherOneCLauncher/releases/tag/0.5.0
 [0.4.0]: https://github.com/val174/YetAnotherOneCLauncher/releases/tag/0.4.0

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -13,7 +14,7 @@ public sealed class ConfiguratorProfileFile
     /// <summary>Имя файла профиля: <c>1cv8.pfl</c> или <c>1cv8cmn.pfl</c>.</summary>
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>Путь внутри каталога снимка, всегда с прямыми слэшами.</summary>
+    /// <summary>Путь внутри архива снимка, всегда с прямыми слэшами.</summary>
     public string StoredPath { get; set; } = string.Empty;
 
     /// <summary>SHA-256 содержимого, шестнадцатеричная строка.</summary>
@@ -31,7 +32,7 @@ public sealed class ConfiguratorProfileTemplate
     /// <summary>Ссылка <c>file://</c> из <c>1cv8cmn.pfl</c>, как она была записана в профиле.</summary>
     public string SourceUrl { get; set; } = string.Empty;
 
-    /// <summary>Путь копии шаблона внутри каталога снимка.</summary>
+    /// <summary>Путь копии шаблона внутри архива снимка.</summary>
     public string StoredPath { get; set; } = string.Empty;
 
     /// <summary>SHA-256 содержимого, шестнадцатеричная строка.</summary>
@@ -77,7 +78,7 @@ public sealed record ConfiguratorProfileReadResult(ConfiguratorProfileManifest? 
 /// <summary>Результат сохранения или обновления снимка профиля конфигуратора.</summary>
 public sealed record ConfiguratorProfileSaveResult(
     bool Success,
-    string SnapshotDirectory,
+    string SnapshotPath,
     string? Error,
     ConfiguratorProfileManifest? Manifest,
     bool Overwritten,
@@ -99,13 +100,18 @@ public sealed record ConfiguratorProfileApplyResult(
 /// <summary>
 /// Снимок общих пользовательских настроек конфигуратора 1С: файлы <c>1cv8.pfl</c> и <c>1cv8cmn.pfl</c>
 /// из <c>%APPDATA%\1C\1cv8</c>, а также копии подключённых пользовательских шаблонов текста <c>*.st</c>.
+/// Хранится одним ZIP-архивом; старые снимки-каталоги поддерживаются только для восстановления.
 /// Профили конкретных баз и отладочные настройки в снимок не входят.
 /// </summary>
 public static class ConfiguratorProfileStore
 {
     public const string FormatName = "YetAnotherOneCLauncher.ConfiguratorProfile";
 
-    public const int CurrentVersion = 1;
+    /// <summary>Версия манифеста в архиве <c>.zip</c>.</summary>
+    public const int CurrentVersion = 2;
+
+    /// <summary>Версия манифеста старых снимков-каталогов; они поддерживаются только для восстановления.</summary>
+    public const int LegacyVersion = 1;
 
     public const string ManifestFileName = "manifest.json";
 
@@ -117,13 +123,28 @@ public static class ConfiguratorProfileStore
 
     public const string TemplatesInstallFolderName = "yaocl-templates";
 
+    public const string ArchiveExtension = ".zip";
+
+    public const string DefaultArchiveFileName = "onec-user-profile.zip";
+
+    /// <summary>Начало имени файла предыдущей версии, лежащего рядом с архивом.</summary>
+    public const string HistoryFileMarker = ".history-";
+
+    public const int MaxHistoryFiles = 3;
+
     public const int MaxProfileFileBytes = 32 * 1024 * 1024;
 
     public const int MaxTemplateFileBytes = 32 * 1024 * 1024;
 
     public const int MaxTemplates = 500;
 
+    public const long MaxArchiveBytes = 512L * 1024 * 1024;
+
+    public const long MaxArchiveUncompressedBytes = 512L * 1024 * 1024;
+
     private const int MaxManifestBytes = 1024 * 1024;
+
+    private const int MaxArchiveEntries = MaxTemplates + 16;
 
     private static readonly string[] CommonProfileFileNames = ["1cv8.pfl", "1cv8cmn.pfl"];
 
@@ -132,12 +153,20 @@ public static class ConfiguratorProfileStore
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     });
 
-    /// <summary>Есть ли в каталоге файл манифеста сохранённого профиля.</summary>
-    public static bool IsSnapshot(string snapshotDirectory)
+    /// <summary>
+    /// Есть ли по пути сохранённый профиль: архив <c>.zip</c> или старый каталог снимка с манифестом.
+    /// </summary>
+    public static bool IsSnapshot(string snapshotPath)
     {
         try
         {
-            return File.Exists(Path.Combine(Path.GetFullPath(snapshotDirectory), ManifestFileName));
+            var fullPath = Path.GetFullPath(snapshotPath);
+            if (File.Exists(fullPath))
+            {
+                return ReadArchive(fullPath).Ok;
+            }
+
+            return Directory.Exists(fullPath) && File.Exists(Path.Combine(fullPath, ManifestFileName));
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -145,124 +174,44 @@ public static class ConfiguratorProfileStore
         }
     }
 
-    /// <summary>Прочитать и проверить манифест сохранённого профиля в каталоге.</summary>
-    public static ConfiguratorProfileReadResult Read(string snapshotDirectory)
+    /// <summary>
+    /// Прочитать и проверить манифест сохранённого профиля: архива <c>.zip</c>
+    /// или старого каталога (старый формат поддерживается только для восстановления).
+    /// </summary>
+    public static ConfiguratorProfileReadResult Read(string snapshotPath)
     {
-        string fullSnapshot;
+        string fullPath;
         try
         {
-            fullSnapshot = Path.GetFullPath(snapshotDirectory);
+            fullPath = Path.GetFullPath(snapshotPath);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
             return ConfiguratorProfileReadResult.Fail("Некорректный путь к профилю конфигуратора: " + ex.Message);
         }
 
-        var manifestPath = Path.Combine(fullSnapshot, ManifestFileName);
-        if (!File.Exists(manifestPath))
+        if (File.Exists(fullPath))
         {
-            return ConfiguratorProfileReadResult.Fail(
-                "В выбранном каталоге нет сохранённого профиля конфигуратора 1С (не найден manifest.json).");
+            return ReadArchive(fullPath);
         }
 
-        byte[] bytes;
-        try
+        if (Directory.Exists(fullPath))
         {
-            if (new FileInfo(manifestPath).Length > MaxManifestBytes)
-            {
-                return ConfiguratorProfileReadResult.Fail("Манифест профиля конфигуратора слишком большой.");
-            }
-
-            bytes = File.ReadAllBytes(manifestPath);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return ConfiguratorProfileReadResult.Fail("Не удалось прочитать манифест профиля: " + ex.Message);
+            return ReadLegacy(fullPath);
         }
 
-        ConfiguratorProfileManifest? manifest;
-        try
-        {
-            manifest = JsonSerializer.Deserialize(bytes, Json.ConfiguratorProfileManifest);
-        }
-        catch (JsonException ex)
-        {
-            return ConfiguratorProfileReadResult.Fail("Манифест профиля повреждён: " + ex.Message);
-        }
-
-        if (manifest is null)
-        {
-            return ConfiguratorProfileReadResult.Fail("Манифест профиля пуст или повреждён.");
-        }
-
-        if (!string.Equals(manifest.Format, FormatName, StringComparison.Ordinal))
-        {
-            return ConfiguratorProfileReadResult.Fail("Файл не является манифестом профиля конфигуратора 1С.");
-        }
-
-        if (manifest.Version != CurrentVersion)
-        {
-            return ConfiguratorProfileReadResult.Fail(
-                $"Неподдерживаемая версия профиля конфигуратора: {manifest.Version.ToString(CultureInfo.InvariantCulture)}. Ожидается {CurrentVersion.ToString(CultureInfo.InvariantCulture)}.");
-        }
-
-        if (!Guid.TryParse(manifest.Id, out _))
-        {
-            return ConfiguratorProfileReadResult.Fail("Манифест профиля повреждён: некорректный идентификатор профиля.");
-        }
-
-        if (manifest.Files is null || manifest.Files.Count == 0)
-        {
-            return ConfiguratorProfileReadResult.Fail("В профиле нет файлов общих настроек конфигуратора.");
-        }
-
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in manifest.Files)
-        {
-            if (file is null || !IsCommonProfileFileName(file.Name) || !names.Add(file.Name))
-            {
-                return ConfiguratorProfileReadResult.Fail("Манифест профиля содержит недопустимое или повторяющееся имя файла настроек.");
-            }
-
-            if (!IsSafeStoredPath(file.StoredPath, FilesFolderName))
-            {
-                return ConfiguratorProfileReadResult.Fail($"Манифест профиля содержит недопустимый путь файла «{file.Name}».");
-            }
-
-            if (!HasValidSizeAndHash(file.Size, file.Sha256))
-            {
-                return ConfiguratorProfileReadResult.Fail($"Манифест профиля содержит некорректные размер или SHA-256 файла «{file.Name}».");
-            }
-        }
-
-        if (manifest.Templates is null)
-        {
-            return ConfiguratorProfileReadResult.Fail("Манифест профиля повреждён: не указан список шаблонов.");
-        }
-
-        foreach (var template in manifest.Templates)
-        {
-            if (template is null
-                || string.IsNullOrWhiteSpace(template.OriginalPath)
-                || string.IsNullOrWhiteSpace(template.SourceUrl)
-                || !IsSafeStoredPath(template.StoredPath, TemplatesFolderName)
-                || !HasValidSizeAndHash(template.Size, template.Sha256))
-            {
-                return ConfiguratorProfileReadResult.Fail("Манифест профиля содержит некорректное описание шаблона текста.");
-            }
-        }
-
-        return ConfiguratorProfileReadResult.Success(manifest);
+        return ConfiguratorProfileReadResult.Fail(
+            $"Сохранённый профиль конфигуратора не найден: {fullPath}");
     }
 
     /// <summary>
-    /// Сохранить текущие общие профили конфигуратора в каталог снимка.
-    /// Если в каталоге уже есть снимок, требуется <paramref name="overwriteExisting"/>: прежняя версия
-    /// сохраняется в подкаталог <c>history</c>.
+    /// Сохранить текущие общие профили конфигуратора в один ZIP-архив.
+    /// Если файл уже существует, требуется <paramref name="overwriteExisting"/>: прежняя версия
+    /// сохраняется отдельным файлом рядом с архивом (не более <see cref="MaxHistoryFiles"/> версий).
     /// </summary>
     public static async Task<ConfiguratorProfileSaveResult> SaveAsync(
         string profilesDirectory,
-        string snapshotDirectory,
+        string snapshotPath,
         string? name = null,
         bool overwriteExisting = false,
         string? appVersion = null,
@@ -274,37 +223,34 @@ public static class ConfiguratorProfileStore
         try
         {
             fullSource = Path.GetFullPath(profilesDirectory);
-            fullSnapshot = Path.GetFullPath(snapshotDirectory);
+            fullSnapshot = Path.GetFullPath(snapshotPath);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            return SaveFailure(snapshotDirectory, "Некорректный путь: " + ex.Message);
+            return SaveFailure(snapshotPath, "Некорректный путь: " + ex.Message);
+        }
+
+        if (Directory.Exists(fullSnapshot))
+        {
+            return SaveFailure(fullSnapshot, "Укажите файл архива профиля (.zip), а не каталог.");
         }
 
         var timestamp = now ?? DateTimeOffset.Now;
         var warnings = new List<string>();
         try
         {
-            var manifestPath = Path.Combine(fullSnapshot, ManifestFileName);
-            var manifestExists = File.Exists(manifestPath);
-            if (!manifestExists && Directory.Exists(fullSnapshot) && Directory.EnumerateFileSystemEntries(fullSnapshot).Any())
-            {
-                return SaveFailure(
-                    fullSnapshot,
-                    "Выбранный каталог не пуст и не является сохранённым профилем конфигуратора. Выберите пустой каталог или сохранённый профиль.");
-            }
-
+            var fileExists = File.Exists(fullSnapshot);
             ConfiguratorProfileManifest? existing = null;
-            if (manifestExists)
+            if (fileExists)
             {
                 if (!overwriteExisting)
                 {
                     return SaveFailure(
                         fullSnapshot,
-                        "В выбранном каталоге уже есть сохранённый профиль конфигуратора. Обновите его или выберите другой каталог.");
+                        "В выбранном файле уже есть сохранённый профиль конфигуратора. Обновите его или выберите другой файл.");
                 }
 
-                var existingRead = Read(fullSnapshot);
+                var existingRead = ReadArchive(fullSnapshot);
                 existing = existingRead.Ok ? existingRead.Manifest : null;
             }
 
@@ -439,43 +385,57 @@ public static class ConfiguratorProfileStore
                 Templates = [.. templatePayload.Select(t => t.Entry)],
             };
 
-            string? previousVersionPath = null;
-            if (manifestExists)
-            {
-                previousVersionPath = BackupExistingSnapshot(fullSnapshot, timestamp);
-            }
-
-            Directory.CreateDirectory(fullSnapshot);
-            foreach (var folder in new[] { FilesFolderName, TemplatesFolderName })
-            {
-                var folderPath = Path.Combine(fullSnapshot, folder);
-                if (Directory.Exists(folderPath))
-                {
-                    Directory.Delete(folderPath, recursive: true);
-                }
-                else if (File.Exists(folderPath))
-                {
-                    File.Delete(folderPath);
-                }
-            }
-
-            foreach (var template in templatePayload)
-            {
-                var path = Path.Combine(fullSnapshot, template.Entry.StoredPath.Replace('/', Path.DirectorySeparatorChar));
-                await AtomicFileWriter.WriteAllBytesAsync(path, template.Bytes, null, cancellationToken).ConfigureAwait(false);
-            }
-
-            foreach (var file in profilePayload)
-            {
-                var path = Path.Combine(fullSnapshot, FilesFolderName, file.Name);
-                await AtomicFileWriter.WriteAllBytesAsync(path, file.Bytes, null, cancellationToken).ConfigureAwait(false);
-            }
-
             var manifestBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, Json.ConfiguratorProfileManifest);
-            await AtomicFileWriter.WriteAllBytesAsync(manifestPath, manifestBytes, null, cancellationToken).ConfigureAwait(false);
+            var totalBytes = (long)manifestBytes.Length
+                + profilePayload.Sum(p => (long)p.Bytes.Length)
+                + templatePayload.Sum(t => (long)t.Bytes.Length);
+            if (totalBytes > MaxArchiveUncompressedBytes)
+            {
+                return SaveFailure(fullSnapshot, "Профиль конфигуратора слишком большой для архива.");
+            }
+
+            byte[] archiveBytes;
+            using (var stream = new MemoryStream())
+            {
+                using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+                {
+                    WriteArchiveEntry(archive, ManifestFileName, manifestBytes);
+                    foreach (var template in templatePayload)
+                    {
+                        WriteArchiveEntry(archive, template.Entry.StoredPath, template.Bytes);
+                    }
+
+                    foreach (var file in profilePayload)
+                    {
+                        WriteArchiveEntry(archive, FilesFolderName + "/" + file.Name, file.Bytes);
+                    }
+                }
+
+                archiveBytes = stream.ToArray();
+            }
+
+            if (archiveBytes.Length > MaxArchiveBytes)
+            {
+                return SaveFailure(fullSnapshot, "Архив профиля конфигуратора слишком большой.");
+            }
+
+            string? previousVersionPath = null;
+            if (existing is not null)
+            {
+                previousVersionPath = MakeHistoryPath(fullSnapshot, timestamp);
+            }
+
+            await AtomicFileWriter
+                .WriteAllBytesAsync(fullSnapshot, archiveBytes, previousVersionPath, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (previousVersionPath is not null)
+            {
+                PruneHistory(fullSnapshot, warnings);
+            }
 
             return new ConfiguratorProfileSaveResult(
-                true, fullSnapshot, null, manifest, manifestExists, previousVersionPath, warnings);
+                true, fullSnapshot, null, manifest, fileExists, previousVersionPath, warnings);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -489,7 +449,7 @@ public static class ConfiguratorProfileStore
     /// сохраняются в <paramref name="backupDirectory"/>.
     /// </summary>
     public static async Task<ConfiguratorProfileApplyResult> ApplyAsync(
-        string snapshotDirectory,
+        string snapshotPath,
         string profilesDirectory,
         string backupDirectory,
         CancellationToken cancellationToken = default)
@@ -499,7 +459,7 @@ public static class ConfiguratorProfileStore
         string fullBackup;
         try
         {
-            fullSnapshot = Path.GetFullPath(snapshotDirectory);
+            fullSnapshot = Path.GetFullPath(snapshotPath);
             fullTarget = Path.GetFullPath(profilesDirectory);
             fullBackup = Path.GetFullPath(backupDirectory);
         }
@@ -508,63 +468,30 @@ public static class ConfiguratorProfileStore
             return ApplyFailure("Некорректный путь: " + ex.Message);
         }
 
-        var read = Read(fullSnapshot);
-        if (!read.Ok)
+        ApplyDataResult loaded;
+        if (File.Exists(fullSnapshot))
         {
-            return ApplyFailure(read.Error!);
+            loaded = LoadArchiveForApply(fullSnapshot);
+        }
+        else if (Directory.Exists(fullSnapshot))
+        {
+            loaded = await LoadLegacyForApplyAsync(fullSnapshot, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            return ApplyFailure($"Сохранённый профиль конфигуратора не найден: {fullSnapshot}");
         }
 
-        var manifest = read.Manifest!;
+        if (loaded.Data is null)
+        {
+            return ApplyFailure(loaded.Error!);
+        }
+
+        var manifest = loaded.Data.Manifest;
+        var filePayload = loaded.Data.Files;
+        var templatePayload = loaded.Data.Templates;
         try
         {
-            var filePayload = new List<(string Name, byte[] Bytes)>();
-            foreach (var file in manifest.Files)
-            {
-                var path = ResolveSnapshotPath(fullSnapshot, file.StoredPath);
-                if (path is null)
-                {
-                    return ApplyFailure($"Манифест профиля содержит недопустимый путь файла «{file.Name}».");
-                }
-
-                if (!File.Exists(path))
-                {
-                    return ApplyFailure($"В сохранённом профиле отсутствует файл «{file.Name}» ({file.StoredPath}).");
-                }
-
-                var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
-                if (!MatchesSizeAndHash(bytes, file.Size, file.Sha256))
-                {
-                    return ApplyFailure(
-                        $"Файл «{file.Name}» в сохранённом профиле повреждён: размер или контрольная сумма не совпадают.");
-                }
-
-                filePayload.Add((file.Name, bytes));
-            }
-
-            var templatePayload = new List<(ConfiguratorProfileTemplate Entry, byte[] Bytes)>();
-            foreach (var template in manifest.Templates)
-            {
-                var path = ResolveSnapshotPath(fullSnapshot, template.StoredPath);
-                if (path is null)
-                {
-                    return ApplyFailure("Манифест профиля содержит недопустимый путь шаблона текста.");
-                }
-
-                if (!File.Exists(path))
-                {
-                    return ApplyFailure($"В сохранённом профиле отсутствует файл шаблона «{Path.GetFileName(template.StoredPath)}».");
-                }
-
-                var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
-                if (!MatchesSizeAndHash(bytes, template.Size, template.Sha256))
-                {
-                    return ApplyFailure(
-                        $"Файл шаблона «{Path.GetFileName(template.StoredPath)}» в сохранённом профиле повреждён: размер или контрольная сумма не совпадают.");
-                }
-
-                templatePayload.Add((template, bytes));
-            }
-
             var appliedTemplates = new List<string>();
             if (templatePayload.Count > 0)
             {
@@ -673,11 +600,567 @@ public static class ConfiguratorProfileStore
         }
     }
 
-    private static ConfiguratorProfileSaveResult SaveFailure(string snapshotDirectory, string error) =>
-        new(false, snapshotDirectory, error, null, false, null, []);
+    private static ConfiguratorProfileSaveResult SaveFailure(string snapshotPath, string error) =>
+        new(false, snapshotPath, error, null, false, null, []);
 
     private static ConfiguratorProfileApplyResult ApplyFailure(string error) =>
         new(false, error, null, null, [], []);
+
+    private sealed record ApplyData(
+        ConfiguratorProfileManifest Manifest,
+        List<(string Name, byte[] Bytes)> Files,
+        List<(ConfiguratorProfileTemplate Entry, byte[] Bytes)> Templates);
+
+    private sealed record ApplyDataResult(ApplyData? Data, string? Error)
+    {
+        public static ApplyDataResult Fail(string error) => new(null, error);
+
+        public static ApplyDataResult Success(ApplyData data) => new(data, null);
+    }
+
+    private static ConfiguratorProfileReadResult ReadArchive(string fullPath)
+    {
+        try
+        {
+            var info = new FileInfo(fullPath);
+            if (!info.Exists)
+            {
+                return ConfiguratorProfileReadResult.Fail($"Сохранённый профиль конфигуратора не найден: {fullPath}");
+            }
+
+            if (info.Length > MaxArchiveBytes)
+            {
+                return ConfiguratorProfileReadResult.Fail("Архив профиля конфигуратора слишком большой.");
+            }
+
+            using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+            var error = ValidateArchive(archive, out _, out var manifest);
+            return error is null
+                ? ConfiguratorProfileReadResult.Success(manifest!)
+                : ConfiguratorProfileReadResult.Fail(error);
+        }
+        catch (InvalidDataException ex)
+        {
+            return ConfiguratorProfileReadResult.Fail(
+                "Файл не похож на архив профиля конфигуратора: " + ex.Message);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ConfiguratorProfileReadResult.Fail("Не удалось прочитать архив профиля: " + ex.Message);
+        }
+    }
+
+    private static ConfiguratorProfileReadResult ReadLegacy(string fullSnapshot)
+    {
+        var manifestPath = Path.Combine(fullSnapshot, ManifestFileName);
+        if (!File.Exists(manifestPath))
+        {
+            return ConfiguratorProfileReadResult.Fail(
+                "В выбранном каталоге нет сохранённого профиля конфигуратора 1С (не найден manifest.json).");
+        }
+
+        byte[] bytes;
+        try
+        {
+            if (new FileInfo(manifestPath).Length > MaxManifestBytes)
+            {
+                return ConfiguratorProfileReadResult.Fail("Манифест профиля конфигуратора слишком большой.");
+            }
+
+            bytes = File.ReadAllBytes(manifestPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ConfiguratorProfileReadResult.Fail("Не удалось прочитать манифест профиля: " + ex.Message);
+        }
+
+        ConfiguratorProfileManifest? manifest;
+        try
+        {
+            manifest = JsonSerializer.Deserialize(bytes, Json.ConfiguratorProfileManifest);
+        }
+        catch (JsonException ex)
+        {
+            return ConfiguratorProfileReadResult.Fail("Манифест профиля повреждён: " + ex.Message);
+        }
+
+        var error = ValidateManifest(manifest, LegacyVersion);
+        return error is null
+            ? ConfiguratorProfileReadResult.Success(manifest!)
+            : ConfiguratorProfileReadResult.Fail(error);
+    }
+
+    private static string? ValidateArchive(
+        ZipArchive archive,
+        out Dictionary<string, ZipArchiveEntry> entries,
+        out ConfiguratorProfileManifest? manifest)
+    {
+        manifest = null;
+        var collectError = CollectArchiveEntries(archive, out entries);
+        if (collectError is not null)
+        {
+            return collectError;
+        }
+
+        if (!entries.TryGetValue(ManifestFileName, out var manifestEntry))
+        {
+            return "В архиве профиля нет manifest.json.";
+        }
+
+        var manifestBytes = ReadEntryLimited(manifestEntry, MaxManifestBytes);
+        if (manifestBytes is null)
+        {
+            return "Манифест профиля конфигуратора слишком большой.";
+        }
+
+        try
+        {
+            manifest = JsonSerializer.Deserialize(manifestBytes, Json.ConfiguratorProfileManifest);
+        }
+        catch (JsonException ex)
+        {
+            return "Манифест профиля повреждён: " + ex.Message;
+        }
+
+        var validationError = ValidateManifest(manifest, CurrentVersion);
+        if (validationError is not null)
+        {
+            return validationError;
+        }
+
+        var declared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in manifest!.Files)
+        {
+            if (!entries.TryGetValue(file.StoredPath, out var entry))
+            {
+                return $"В архиве профиля отсутствует файл «{file.Name}» ({file.StoredPath}).";
+            }
+
+            if (entry.Length != file.Size)
+            {
+                return $"Размер файла «{file.Name}» в архиве не совпадает с манифестом.";
+            }
+
+            declared.Add(file.StoredPath);
+        }
+
+        foreach (var template in manifest.Templates)
+        {
+            if (!entries.TryGetValue(template.StoredPath, out var entry))
+            {
+                return $"В архиве профиля отсутствует файл шаблона «{Path.GetFileName(template.StoredPath)}».";
+            }
+
+            if (entry.Length != template.Size)
+            {
+                return $"Размер файла шаблона «{Path.GetFileName(template.StoredPath)}» в архиве не совпадает с манифестом.";
+            }
+
+            if (!declared.Add(template.StoredPath))
+            {
+                return "Манифест профиля содержит повторяющийся путь шаблона.";
+            }
+        }
+
+        if (entries.Keys.Any(path => path != ManifestFileName && !declared.Contains(path)))
+        {
+            return "В архиве профиля есть файлы, которых нет в манифесте.";
+        }
+
+        return null;
+    }
+
+    private static string? CollectArchiveEntries(ZipArchive archive, out Dictionary<string, ZipArchiveEntry> entries)
+    {
+        entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
+        if (archive.Entries.Count > MaxArchiveEntries)
+        {
+            return "В архиве профиля слишком много файлов.";
+        }
+
+        long total = 0;
+        foreach (var entry in archive.Entries)
+        {
+            if (!IsSafeArchiveEntryPath(entry.FullName))
+            {
+                return "В архиве профиля недопустимый путь файла.";
+            }
+
+            if (!entries.TryAdd(entry.FullName, entry))
+            {
+                return "В архиве профиля повторяющийся путь файла.";
+            }
+
+            total += entry.Length;
+            if (total > MaxArchiveUncompressedBytes)
+            {
+                return "Содержимое архива профиля слишком большое.";
+            }
+        }
+
+        return null;
+    }
+
+    private static string? ValidateManifest(ConfiguratorProfileManifest? manifest, int expectedVersion)
+    {
+        if (manifest is null)
+        {
+            return "Манифест профиля пуст или повреждён.";
+        }
+
+        if (!string.Equals(manifest.Format, FormatName, StringComparison.Ordinal))
+        {
+            return "Файл не является манифестом профиля конфигуратора 1С.";
+        }
+
+        if (manifest.Version != expectedVersion)
+        {
+            return $"Неподдерживаемая версия профиля конфигуратора: {manifest.Version.ToString(CultureInfo.InvariantCulture)}. Ожидается {expectedVersion.ToString(CultureInfo.InvariantCulture)}.";
+        }
+
+        if (!Guid.TryParse(manifest.Id, out _))
+        {
+            return "Манифест профиля повреждён: некорректный идентификатор профиля.";
+        }
+
+        if (manifest.Files is null || manifest.Files.Count == 0)
+        {
+            return "В профиле нет файлов общих настроек конфигуратора.";
+        }
+
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in manifest.Files)
+        {
+            if (file is null || !IsCommonProfileFileName(file.Name) || !names.Add(file.Name))
+            {
+                return "Манифест профиля содержит недопустимое или повторяющееся имя файла настроек.";
+            }
+
+            if (!IsSafeStoredPath(file.StoredPath, FilesFolderName))
+            {
+                return $"Манифест профиля содержит недопустимый путь файла «{file.Name}».";
+            }
+
+            if (!HasValidSizeAndHash(file.Size, file.Sha256))
+            {
+                return $"Манифест профиля содержит некорректные размер или SHA-256 файла «{file.Name}».";
+            }
+
+            if (file.Size > MaxProfileFileBytes)
+            {
+                return $"Файл «{file.Name}» слишком большой для профиля.";
+            }
+        }
+
+        if (manifest.Templates is null)
+        {
+            return "Манифест профиля повреждён: не указан список шаблонов.";
+        }
+
+        if (manifest.Templates.Count > MaxTemplates)
+        {
+            return $"В профиле слишком много шаблонов: максимум {MaxTemplates.ToString(CultureInfo.InvariantCulture)}.";
+        }
+
+        var storedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var template in manifest.Templates)
+        {
+            if (template is null
+                || string.IsNullOrWhiteSpace(template.OriginalPath)
+                || string.IsNullOrWhiteSpace(template.SourceUrl)
+                || !IsSafeStoredPath(template.StoredPath, TemplatesFolderName)
+                || !HasValidSizeAndHash(template.Size, template.Sha256))
+            {
+                return "Манифест профиля содержит некорректное описание шаблона текста.";
+            }
+
+            if (template.Size > MaxTemplateFileBytes)
+            {
+                return "Файл шаблона текста слишком большой для профиля.";
+            }
+
+            if (!storedPaths.Add(template.StoredPath))
+            {
+                return "Манифест профиля содержит повторяющийся путь шаблона.";
+            }
+        }
+
+        return null;
+    }
+
+    private static ApplyDataResult LoadArchiveForApply(string fullPath)
+    {
+        try
+        {
+            var info = new FileInfo(fullPath);
+            if (!info.Exists)
+            {
+                return ApplyDataResult.Fail($"Сохранённый профиль конфигуратора не найден: {fullPath}");
+            }
+
+            if (info.Length > MaxArchiveBytes)
+            {
+                return ApplyDataResult.Fail("Архив профиля конфигуратора слишком большой.");
+            }
+
+            using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+            var error = ValidateArchive(archive, out var entries, out var manifest);
+            if (error is not null)
+            {
+                return ApplyDataResult.Fail(error);
+            }
+
+            var filePayload = new List<(string Name, byte[] Bytes)>();
+            foreach (var file in manifest!.Files)
+            {
+                var bytes = ReadEntryLimited(entries[file.StoredPath], MaxProfileFileBytes);
+                if (bytes is null)
+                {
+                    return ApplyDataResult.Fail($"Файл «{file.Name}» в сохранённом профиле слишком большой.");
+                }
+
+                if (!MatchesSizeAndHash(bytes, file.Size, file.Sha256))
+                {
+                    return ApplyDataResult.Fail(
+                        $"Файл «{file.Name}» в сохранённом профиле повреждён: размер или контрольная сумма не совпадают.");
+                }
+
+                filePayload.Add((file.Name, bytes));
+            }
+
+            var templatePayload = new List<(ConfiguratorProfileTemplate Entry, byte[] Bytes)>();
+            foreach (var template in manifest.Templates)
+            {
+                var bytes = ReadEntryLimited(entries[template.StoredPath], MaxTemplateFileBytes);
+                if (bytes is null)
+                {
+                    return ApplyDataResult.Fail(
+                        $"Файл шаблона «{Path.GetFileName(template.StoredPath)}» в сохранённом профиле слишком большой.");
+                }
+
+                if (!MatchesSizeAndHash(bytes, template.Size, template.Sha256))
+                {
+                    return ApplyDataResult.Fail(
+                        $"Файл шаблона «{Path.GetFileName(template.StoredPath)}» в сохранённом профиле повреждён: размер или контрольная сумма не совпадают.");
+                }
+
+                templatePayload.Add((template, bytes));
+            }
+
+            return ApplyDataResult.Success(new ApplyData(manifest, filePayload, templatePayload));
+        }
+        catch (InvalidDataException ex)
+        {
+            return ApplyDataResult.Fail("Файл не похож на архив профиля конфигуратора: " + ex.Message);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ApplyDataResult.Fail("Не удалось прочитать сохранённый профиль: " + ex.Message);
+        }
+    }
+
+    private static async Task<ApplyDataResult> LoadLegacyForApplyAsync(
+        string fullSnapshot,
+        CancellationToken cancellationToken)
+    {
+        var read = ReadLegacy(fullSnapshot);
+        if (!read.Ok)
+        {
+            return ApplyDataResult.Fail(read.Error!);
+        }
+
+        var manifest = read.Manifest!;
+        try
+        {
+            var filePayload = new List<(string Name, byte[] Bytes)>();
+            foreach (var file in manifest.Files)
+            {
+                var path = ResolveSnapshotPath(fullSnapshot, file.StoredPath);
+                if (path is null)
+                {
+                    return ApplyDataResult.Fail($"Манифест профиля содержит недопустимый путь файла «{file.Name}».");
+                }
+
+                if (!File.Exists(path))
+                {
+                    return ApplyDataResult.Fail(
+                        $"В сохранённом профиле отсутствует файл «{file.Name}» ({file.StoredPath}).");
+                }
+
+                if (new FileInfo(path).Length > MaxProfileFileBytes)
+                {
+                    return ApplyDataResult.Fail($"Файл «{file.Name}» в сохранённом профиле слишком большой.");
+                }
+
+                var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+                if (!MatchesSizeAndHash(bytes, file.Size, file.Sha256))
+                {
+                    return ApplyDataResult.Fail(
+                        $"Файл «{file.Name}» в сохранённом профиле повреждён: размер или контрольная сумма не совпадают.");
+                }
+
+                filePayload.Add((file.Name, bytes));
+            }
+
+            var templatePayload = new List<(ConfiguratorProfileTemplate Entry, byte[] Bytes)>();
+            foreach (var template in manifest.Templates)
+            {
+                var path = ResolveSnapshotPath(fullSnapshot, template.StoredPath);
+                if (path is null)
+                {
+                    return ApplyDataResult.Fail("Манифест профиля содержит недопустимый путь шаблона текста.");
+                }
+
+                if (!File.Exists(path))
+                {
+                    return ApplyDataResult.Fail(
+                        $"В сохранённом профиле отсутствует файл шаблона «{Path.GetFileName(template.StoredPath)}».");
+                }
+
+                if (new FileInfo(path).Length > MaxTemplateFileBytes)
+                {
+                    return ApplyDataResult.Fail(
+                        $"Файл шаблона «{Path.GetFileName(template.StoredPath)}» в сохранённом профиле слишком большой.");
+                }
+
+                var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+                if (!MatchesSizeAndHash(bytes, template.Size, template.Sha256))
+                {
+                    return ApplyDataResult.Fail(
+                        $"Файл шаблона «{Path.GetFileName(template.StoredPath)}» в сохранённом профиле повреждён: размер или контрольная сумма не совпадают.");
+                }
+
+                templatePayload.Add((template, bytes));
+            }
+
+            return ApplyDataResult.Success(new ApplyData(manifest, filePayload, templatePayload));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ApplyDataResult.Fail("Не удалось прочитать сохранённый профиль: " + ex.Message);
+        }
+    }
+
+    private static void WriteArchiveEntry(ZipArchive archive, string path, byte[] bytes)
+    {
+        var entry = archive.CreateEntry(path, CompressionLevel.Optimal);
+        using var stream = entry.Open();
+        stream.Write(bytes);
+    }
+
+    private static byte[]? ReadEntryLimited(ZipArchiveEntry entry, int maxBytes)
+    {
+        if (entry.Length > maxBytes)
+        {
+            return null;
+        }
+
+        using var stream = entry.Open();
+        using var memory = new MemoryStream((int)Math.Min(entry.Length, maxBytes));
+        var buffer = new byte[81920];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (memory.Length + read > maxBytes)
+            {
+                return null;
+            }
+
+            memory.Write(buffer, 0, read);
+        }
+
+        return memory.ToArray();
+    }
+
+    private static bool IsSafeArchiveEntryPath(string? path)
+    {
+        if (path is not { Length: > 0 and <= 260 }
+            || path.IndexOfAny(['\\', ':']) >= 0
+            || path.StartsWith('/')
+            || path.EndsWith('/'))
+        {
+            return false;
+        }
+
+        return path.Split('/').All(part => part is { Length: > 0 } && part is not ("." or ".."));
+    }
+
+    private static string MakeHistoryPath(string archivePath, DateTimeOffset timestamp)
+    {
+        var directory = Path.GetDirectoryName(archivePath) ?? string.Empty;
+        var stem = Path.GetFileNameWithoutExtension(archivePath);
+        var extension = Path.GetExtension(archivePath);
+        if (string.IsNullOrEmpty(extension))
+        {
+            extension = ArchiveExtension;
+        }
+
+        var stamp = timestamp.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+        var path = Path.Combine(directory, stem + HistoryFileMarker + stamp + extension);
+        var index = 2;
+        while (File.Exists(path))
+        {
+            path = Path.Combine(directory, $"{stem}{HistoryFileMarker}{stamp}-{index++}{extension}");
+        }
+
+        return path;
+    }
+
+    private static void PruneHistory(string archivePath, List<string> warnings)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(archivePath);
+            if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+            {
+                return;
+            }
+
+            var stem = Path.GetFileNameWithoutExtension(archivePath);
+            var extension = Path.GetExtension(archivePath);
+            if (string.IsNullOrEmpty(extension))
+            {
+                extension = ArchiveExtension;
+            }
+
+            var prefix = stem + HistoryFileMarker;
+            var history = Directory.EnumerateFiles(directory)
+                .Where(path => string.Equals(Path.GetExtension(path), extension, StringComparison.OrdinalIgnoreCase))
+                .Where(path => Path.GetFileName(path).StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(path => File.GetLastWriteTimeUtc(path))
+                .ThenByDescending(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            foreach (var old in history.Skip(MaxHistoryFiles))
+            {
+                try
+                {
+                    File.Delete(old);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    warnings.Add($"Не удалось удалить старую версию профиля {old}: {ex.Message}");
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            warnings.Add("Не удалось удалить старые версии профиля: " + ex.Message);
+        }
+    }
+
+    private static string UniqueDirectory(string path)
+    {
+        var candidate = path;
+        var index = 2;
+        while (File.Exists(candidate) || (Directory.Exists(candidate) && Directory.EnumerateFileSystemEntries(candidate).Any()))
+        {
+            candidate = $"{path}-{index++}";
+        }
+
+        return candidate;
+    }
 
     private static bool IsCommonProfileFileName(string name) =>
         CommonProfileFileNames.Contains(name, StringComparer.OrdinalIgnoreCase)
@@ -722,8 +1205,7 @@ public static class ConfiguratorProfileStore
 
     private static string DefaultProfileName(string fullSnapshot)
     {
-        var trimmed = fullSnapshot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var name = Path.GetFileName(trimmed);
+        var name = Path.GetFileNameWithoutExtension(fullSnapshot);
         return string.IsNullOrWhiteSpace(name) ? "Профиль конфигуратора" : name;
     }
 
@@ -749,58 +1231,6 @@ public static class ConfiguratorProfileStore
             var extension = Path.GetExtension(safe);
             var stem = Path.GetFileNameWithoutExtension(safe);
             candidate = $"{stem}-{index++}{extension}";
-        }
-
-        return candidate;
-    }
-
-    private static string BackupExistingSnapshot(string snapshotRoot, DateTimeOffset timestamp)
-    {
-        var historyRoot = Path.Combine(snapshotRoot, HistoryFolderName);
-        Directory.CreateDirectory(historyRoot);
-        var stamp = timestamp.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
-        var backupPath = UniqueDirectory(Path.Combine(historyRoot, stamp));
-        Directory.CreateDirectory(backupPath);
-
-        var manifestPath = Path.Combine(snapshotRoot, ManifestFileName);
-        if (File.Exists(manifestPath))
-        {
-            File.Copy(manifestPath, Path.Combine(backupPath, ManifestFileName), overwrite: false);
-        }
-
-        foreach (var folder in new[] { FilesFolderName, TemplatesFolderName })
-        {
-            var source = Path.Combine(snapshotRoot, folder);
-            if (Directory.Exists(source))
-            {
-                CopyDirectory(source, Path.Combine(backupPath, folder));
-            }
-        }
-
-        return backupPath;
-    }
-
-    private static void CopyDirectory(string source, string destination)
-    {
-        Directory.CreateDirectory(destination);
-        foreach (var file in Directory.EnumerateFiles(source))
-        {
-            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), overwrite: false);
-        }
-
-        foreach (var directory in Directory.EnumerateDirectories(source))
-        {
-            CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
-        }
-    }
-
-    private static string UniqueDirectory(string path)
-    {
-        var candidate = path;
-        var index = 2;
-        while (File.Exists(candidate) || (Directory.Exists(candidate) && Directory.EnumerateFileSystemEntries(candidate).Any()))
-        {
-            candidate = $"{path}-{index++}";
         }
 
         return candidate;

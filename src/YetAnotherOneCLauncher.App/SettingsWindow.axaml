@@ -443,17 +443,20 @@
               <StackPanel>
                 <TextBlock Classes="cardTitle" Text="Профиль конфигуратора 1С" />
                 <TextBlock Classes="secondary" TextWrapping="Wrap" Margin="0,6,0,0"
-                           Text="Сохраняет общие пользовательские настройки конфигуратора без привязки к базам: файлы 1cv8.pfl и 1cv8cmn.pfl, а также копии подключённых шаблонов текста (*.st). Профили баз и настройки отладки в снимок не входят." />
+                           Text="Сохраняет общие пользовательские настройки конфигуратора без привязки к базам в один архив .zip: файлы 1cv8.pfl и 1cv8cmn.pfl, а также копии подключённых шаблонов текста (*.st). Профили баз и настройки отладки в снимок не входят." />
                 <TextBlock Classes="secondary" TextWrapping="Wrap" Margin="0,4,0,0"
                            Text="Для применения профиля все окна 1С должны быть закрыты. При сохранении открытые окна допустимы: лаунчер предупредит, что профили записываются при штатном завершении конфигуратора, и спросит, продолжать ли." />
                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
-                  <Button x:Name="SaveConfiguratorProfileButton" Classes="accent" Content="Сохранить текущий в каталог…"
+                  <Button x:Name="SaveConfiguratorProfileButton" Classes="accent" Content="Сохранить текущий в файл…"
                           Command="{Binding ConfiguratorProfiles.SaveCurrentCommand}" />
                   <Button x:Name="UpdateConfiguratorProfileButton" Content="Обновить сохранённый…"
                           Command="{Binding ConfiguratorProfiles.UpdateSavedCommand}" />
                   <Button x:Name="ApplyConfiguratorProfileButton" Content="Применить сохранённый…"
                           Command="{Binding ConfiguratorProfiles.ApplySavedCommand}" />
                 </StackPanel>
+                <Button x:Name="ApplyLegacyConfiguratorProfileButton" Classes="link bare"
+                        Content="Применить профиль старого формата (каталог)…"
+                        Command="{Binding ConfiguratorProfiles.ApplyLegacySavedCommand}" Margin="0,8,0,0" HorizontalAlignment="Left" />
                 <TextBlock Classes="secondary" Text="{Binding ConfiguratorProfiles.StatusText}"
                            IsVisible="{Binding ConfiguratorProfiles.HasStatus}" TextWrapping="Wrap" Margin="0,10,0,0" />
               </StackPanel>
@@ -462,7 +465,7 @@
               <StackPanel>
                 <TextBlock Classes="cardTitle" Text="Резервные копии" />
                 <TextBlock Classes="secondary" TextWrapping="Wrap" Margin="0,6,0,0"
-                           Text="Перед применением профиля текущие файлы 1cv8.pfl и 1cv8cmn.pfl автоматически сохраняются в отдельную папку. При обновлении сохранённого профиля прежняя версия снимка остаётся в его подкаталоге history." />
+                           Text="Перед применением профиля текущие файлы 1cv8.pfl и 1cv8cmn.pfl автоматически сохраняются в отдельную папку. При обновлении сохранённого профиля прежние версии остаются рядом с архивом отдельными файлами (не более трёх)." />
                 <Button x:Name="OpenConfiguratorBackupsButton" Classes="link bare" Content="Открыть папку резервных копий"
                         Command="{Binding ConfiguratorProfiles.OpenBackupsFolderCommand}" Margin="0,8,0,0" HorizontalAlignment="Left" />
               </StackPanel>
@@ -564,5 +567,4 @@
     </TabControl>
   </DockPanel>
 </Window>
-
 
