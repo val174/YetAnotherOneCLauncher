@@ -9,7 +9,7 @@ namespace YetAnotherOneCLauncher.App.ViewModels;
 
 /// <summary>
 /// Вкладка «Профили 1С»: снимок общих пользовательских настроек конфигуратора
-/// (<c>1cv8.pfl</c>, <c>1cv8cmn.pfl</c> и подключённые шаблоны текста) в выбранный каталог,
+/// (<c>1cv8.pfl</c>, <c>1cv8cmn.pfl</c> и подключённые шаблоны текста) в один ZIP-архив,
 /// обновление снимка из текущих настроек и применение снимка к текущему окружению.
 /// </summary>
 public sealed partial class ConfiguratorProfilesViewModel : ObservableObject
@@ -60,7 +60,7 @@ public sealed partial class ConfiguratorProfilesViewModel : ObservableObject
 
     public bool HasStatus => !string.IsNullOrWhiteSpace(StatusText);
 
-    /// <summary>Сохранить текущие общие профили конфигуратора в выбранный каталог.</summary>
+    /// <summary>Сохранить текущие общие профили конфигуратора в ZIP-архив.</summary>
     [RelayCommand]
     private async Task SaveCurrentAsync()
     {
@@ -69,20 +69,24 @@ public sealed partial class ConfiguratorProfilesViewModel : ObservableObject
             return;
         }
 
-        var folder = await _files.PickFolderAsync("Каталог для сохранения профиля конфигуратора 1С").ConfigureAwait(true);
-        if (string.IsNullOrWhiteSpace(folder))
+        var file = await _files.SaveFileAsync(
+            "Сохранить профиль конфигуратора 1С",
+            ConfiguratorProfileStore.DefaultArchiveFileName,
+            "Архив профиля конфигуратора 1С",
+            "zip").ConfigureAwait(true);
+        if (string.IsNullOrWhiteSpace(file))
         {
             return;
         }
 
-        var existing = ConfiguratorProfileStore.IsSnapshot(folder);
+        var existing = ConfiguratorProfileStore.IsSnapshot(file);
         if (existing)
         {
-            var read = ConfiguratorProfileStore.Read(folder);
-            var existingName = read.Manifest?.Name ?? FolderName(folder);
+            var read = ConfiguratorProfileStore.Read(file);
+            var existingName = read.Manifest?.Name ?? SnapshotName(file);
             if (!await _dialogs.ConfirmAsync(
                     Title,
-                    $"В каталоге уже есть сохранённый профиль «{existingName}». Перезаписать его текущими настройками конфигуратора?",
+                    $"В файле уже есть сохранённый профиль «{existingName}». Перезаписать его текущими настройками конфигуратора? Прежняя версия сохранится рядом отдельным файлом.",
                     "Перезаписать").ConfigureAwait(true))
             {
                 return;
@@ -97,8 +101,8 @@ public sealed partial class ConfiguratorProfilesViewModel : ObservableObject
         var result = await ConfiguratorProfileStore
             .SaveAsync(
                 _paths.ConfiguratorProfilesDirectory,
-                folder,
-                overwriteExisting: existing,
+                file,
+                overwriteExisting: File.Exists(file),
                 appVersion: AppVersion)
             .ConfigureAwait(true);
         await CompleteSaveAsync(result, "сохранён", "обновлён").ConfigureAwait(true);
@@ -113,20 +117,23 @@ public sealed partial class ConfiguratorProfilesViewModel : ObservableObject
             return;
         }
 
-        var folder = await _files.PickFolderAsync("Выберите сохранённый профиль конфигуратора для обновления").ConfigureAwait(true);
-        if (string.IsNullOrWhiteSpace(folder))
+        var file = await _files.OpenFileAsync(
+            "Выберите сохранённый профиль конфигуратора 1С для обновления",
+            "Архив профиля конфигуратора 1С",
+            ["*.zip"]).ConfigureAwait(true);
+        if (string.IsNullOrWhiteSpace(file))
         {
             return;
         }
 
-        if (!ConfiguratorProfileStore.IsSnapshot(folder))
+        if (!ConfiguratorProfileStore.IsSnapshot(file))
         {
-            await ShowErrorAsync("В выбранном каталоге нет сохранённого профиля конфигуратора 1С.").ConfigureAwait(true);
+            await ShowErrorAsync("В выбранном файле нет сохранённого профиля конфигуратора 1С (нужен архив .zip).").ConfigureAwait(true);
             return;
         }
 
-        var read = ConfiguratorProfileStore.Read(folder);
-        var profileName = read.Manifest?.Name ?? FolderName(folder);
+        var read = ConfiguratorProfileStore.Read(file);
+        var profileName = read.Manifest?.Name ?? SnapshotName(file);
         if (!await _dialogs.ConfirmAsync(
                 Title,
                 $"Перезаписать сохранённый профиль «{profileName}» текущими настройками конфигуратора 1С?",
@@ -143,7 +150,7 @@ public sealed partial class ConfiguratorProfilesViewModel : ObservableObject
         var result = await ConfiguratorProfileStore
             .SaveAsync(
                 _paths.ConfiguratorProfilesDirectory,
-                folder,
+                file,
                 overwriteExisting: true,
                 appVersion: AppVersion)
             .ConfigureAwait(true);
@@ -159,13 +166,44 @@ public sealed partial class ConfiguratorProfilesViewModel : ObservableObject
             return;
         }
 
-        var folder = await _files.PickFolderAsync("Выберите сохранённый профиль конфигуратора 1С для применения").ConfigureAwait(true);
+        var file = await _files.OpenFileAsync(
+            "Выберите сохранённый профиль конфигуратора 1С для применения",
+            "Архив профиля конфигуратора 1С",
+            ["*.zip"]).ConfigureAwait(true);
+        if (string.IsNullOrWhiteSpace(file))
+        {
+            return;
+        }
+
+        await ApplySnapshotAsync(file).ConfigureAwait(true);
+    }
+
+    /// <summary>Применить снимок старого формата (каталог с manifest.json) — только восстановление.</summary>
+    [RelayCommand]
+    private async Task ApplyLegacySavedAsync()
+    {
+        if (_paths is null || !await EnsurePlatformClosedAsync("применения профиля").ConfigureAwait(true))
+        {
+            return;
+        }
+
+        var folder = await _files.PickFolderAsync("Выберите старый каталог сохранённого профиля конфигуратора 1С").ConfigureAwait(true);
         if (string.IsNullOrWhiteSpace(folder))
         {
             return;
         }
 
-        var read = ConfiguratorProfileStore.Read(folder);
+        await ApplySnapshotAsync(folder).ConfigureAwait(true);
+    }
+
+    private async Task ApplySnapshotAsync(string snapshotPath)
+    {
+        if (_paths is null)
+        {
+            return;
+        }
+
+        var read = ConfiguratorProfileStore.Read(snapshotPath);
         if (!read.Ok)
         {
             await ShowErrorAsync(read.Error!).ConfigureAwait(true);
@@ -192,7 +230,7 @@ public sealed partial class ConfiguratorProfilesViewModel : ObservableObject
         }
 
         var result = await ConfiguratorProfileStore
-            .ApplyAsync(folder, _paths.ConfiguratorProfilesDirectory, UniqueBackupDirectory())
+            .ApplyAsync(snapshotPath, _paths.ConfiguratorProfilesDirectory, UniqueBackupDirectory())
             .ConfigureAwait(true);
         if (!result.Success)
         {
@@ -250,10 +288,10 @@ public sealed partial class ConfiguratorProfilesViewModel : ObservableObject
         }
 
         var verb = result.Overwritten ? updatedVerb : createdVerb;
-        var message = $"Профиль «{result.Manifest?.Name}» {verb}: {result.SnapshotDirectory}";
+        var message = $"Профиль «{result.Manifest?.Name}» {verb}: {result.SnapshotPath}";
         if (result.PreviousVersionPath is not null)
         {
-            message += "\nПрежняя версия снимка: " + result.PreviousVersionPath;
+            message += "\nПрежняя версия профиля: " + result.PreviousVersionPath;
         }
 
         if (result.HasWarnings)
@@ -320,10 +358,12 @@ public sealed partial class ConfiguratorProfilesViewModel : ObservableObject
         return path;
     }
 
-    private static string FolderName(string folder)
+    private static string SnapshotName(string path)
     {
-        var trimmed = folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var name = Path.GetFileName(trimmed);
+        var trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var name = File.Exists(path)
+            ? Path.GetFileNameWithoutExtension(trimmed)
+            : Path.GetFileName(trimmed);
         return string.IsNullOrWhiteSpace(name) ? "Профиль конфигуратора" : name;
     }
 

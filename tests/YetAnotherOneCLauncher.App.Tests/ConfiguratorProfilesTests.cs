@@ -1,3 +1,7 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using YetAnotherOneCLauncher.App.ViewModels;
@@ -9,6 +13,12 @@ namespace YetAnotherOneCLauncher.App.Tests;
 /// <summary>Вкладка «Профили 1С»: сохранение, обновление и применение общих профилей конфигуратора.</summary>
 public class ConfiguratorProfilesTests
 {
+    private static readonly JsonSerializerOptions LegacyJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+    };
+
     [Fact]
     public async Task Save_current_then_apply_snapshot_restores_profiles_and_templates()
     {
@@ -22,12 +32,13 @@ public class ConfiguratorProfilesTests
         await File.WriteAllTextAsync(
             Path.Combine(profilesDirectory, "1cv8cmn.pfl"),
             CmnWithTemplate(new Uri(templateFile).AbsoluteUri), ct);
-        var snapshot = Path.Combine(fixture.Directory, "saved-profile");
+        var snapshot = Path.Combine(fixture.Directory, "saved-profile.zip");
         var profiles = fixture.ViewModel.ConfiguratorProfiles;
-        fixture.Files.FolderAnswer = snapshot;
+        fixture.Files.SaveAnswer = snapshot;
 
         await profiles.SaveCurrentCommand.ExecuteAsync(null);
 
+        Assert.Equal(ConfiguratorProfileStore.DefaultArchiveFileName, fixture.Files.SuggestedName);
         Assert.True(profiles.HasStatus);
         Assert.Contains("сохранён", profiles.StatusText!, StringComparison.OrdinalIgnoreCase);
         Assert.True(ConfiguratorProfileStore.IsSnapshot(snapshot));
@@ -39,7 +50,7 @@ public class ConfiguratorProfilesTests
         await File.WriteAllTextAsync(Path.Combine(profilesDirectory, "1cv8cmn.pfl"), "replace-cmn", ct);
         File.Delete(templateFile);
         fixture.Dialogs.ConfirmAnswer = true;
-        fixture.Files.FolderAnswer = snapshot;
+        fixture.Files.OpenAnswer = snapshot;
 
         await profiles.ApplySavedCommand.ExecuteAsync(null);
 
@@ -63,26 +74,26 @@ public class ConfiguratorProfilesTests
         var profilesDirectory = ProfilesDirectory(fixture);
         Directory.CreateDirectory(profilesDirectory);
         await File.WriteAllTextAsync(Path.Combine(profilesDirectory, "1cv8.pfl"), "first", ct);
-        var snapshot = Path.Combine(fixture.Directory, "saved-profile");
+        var snapshot = Path.Combine(fixture.Directory, "saved-profile.zip");
         var profiles = fixture.ViewModel.ConfiguratorProfiles;
-        fixture.Files.FolderAnswer = snapshot;
+        fixture.Files.SaveAnswer = snapshot;
         await profiles.SaveCurrentCommand.ExecuteAsync(null);
         var firstManifest = ConfiguratorProfileStore.Read(snapshot).Manifest!;
 
         await File.WriteAllTextAsync(Path.Combine(profilesDirectory, "1cv8.pfl"), "second", ct);
         fixture.Dialogs.ConfirmAnswer = true;
-        fixture.Files.FolderAnswer = snapshot;
+        fixture.Files.OpenAnswer = snapshot;
 
         await profiles.UpdateSavedCommand.ExecuteAsync(null);
 
         Assert.Contains("обновлён", profiles.StatusText!, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("second", await File.ReadAllTextAsync(Path.Combine(snapshot, "files", "1cv8.pfl"), ct));
+        Assert.Equal("second", await ReadArchiveTextAsync(snapshot, "files/1cv8.pfl"));
         var updated = ConfiguratorProfileStore.Read(snapshot).Manifest!;
         Assert.Equal(firstManifest.Id, updated.Id);
         Assert.Equal(firstManifest.CreatedAt, updated.CreatedAt);
         Assert.True(updated.UpdatedAt >= firstManifest.UpdatedAt);
-        var history = Assert.Single(Directory.GetDirectories(Path.Combine(snapshot, ConfiguratorProfileStore.HistoryFolderName)));
-        Assert.Equal("first", await File.ReadAllTextAsync(Path.Combine(history, "files", "1cv8.pfl"), ct));
+        var history = Assert.Single(Directory.GetFiles(fixture.Directory, "saved-profile.history-*.zip"));
+        Assert.Equal("first", await ReadArchiveTextAsync(history, "files/1cv8.pfl"));
     }
 
     [Fact]
@@ -94,8 +105,8 @@ public class ConfiguratorProfilesTests
         Directory.CreateDirectory(profilesDirectory);
         await File.WriteAllTextAsync(Path.Combine(profilesDirectory, "1cv8.pfl"), "current", ct);
         fixture.CacheUsage.Processes.Add(new PlatformProcess(4242, "1cv8", "\"C:\\1cv8\\bin\\1cv8.exe\" DESIGNER /F\"C:\\Base\""));
-        var snapshot = Path.Combine(fixture.Directory, "saved-profile");
-        fixture.Files.FolderAnswer = snapshot;
+        var snapshot = Path.Combine(fixture.Directory, "saved-profile.zip");
+        fixture.Files.SaveAnswer = snapshot;
         var profiles = fixture.ViewModel.ConfiguratorProfiles;
 
         fixture.Dialogs.ConfirmAnswer = false;
@@ -107,7 +118,7 @@ public class ConfiguratorProfilesTests
         Assert.Contains("1cv8", warning, StringComparison.Ordinal);
 
         fixture.Dialogs.ConfirmAnswer = true;
-        fixture.Files.FolderAnswer = snapshot;
+        fixture.Files.SaveAnswer = snapshot;
         await profiles.SaveCurrentCommand.ExecuteAsync(null);
 
         Assert.True(ConfiguratorProfileStore.IsSnapshot(snapshot));
@@ -123,20 +134,20 @@ public class ConfiguratorProfilesTests
         var profilesDirectory = ProfilesDirectory(fixture);
         Directory.CreateDirectory(profilesDirectory);
         await File.WriteAllTextAsync(Path.Combine(profilesDirectory, "1cv8.pfl"), "first", ct);
-        var snapshot = Path.Combine(fixture.Directory, "saved-profile");
+        var snapshot = Path.Combine(fixture.Directory, "saved-profile.zip");
         var profiles = fixture.ViewModel.ConfiguratorProfiles;
-        fixture.Files.FolderAnswer = snapshot;
+        fixture.Files.SaveAnswer = snapshot;
         await profiles.SaveCurrentCommand.ExecuteAsync(null);
 
         await File.WriteAllTextAsync(Path.Combine(profilesDirectory, "1cv8.pfl"), "second", ct);
         fixture.CacheUsage.Processes.Add(new PlatformProcess(4242, "1cv8", "\"C:\\1cv8\\bin\\1cv8.exe\" DESIGNER /F\"C:\\Base\""));
         fixture.Dialogs.ConfirmAnswer = true;
-        fixture.Files.FolderAnswer = snapshot;
+        fixture.Files.OpenAnswer = snapshot;
 
         await profiles.UpdateSavedCommand.ExecuteAsync(null);
 
         Assert.Contains("обновлён", profiles.StatusText!, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("second", await File.ReadAllTextAsync(Path.Combine(snapshot, "files", "1cv8.pfl"), ct));
+        Assert.Equal("second", await ReadArchiveTextAsync(snapshot, "files/1cv8.pfl"));
         Assert.Contains(fixture.Dialogs.Questions, q => q.Contains("Продолжить", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -148,15 +159,15 @@ public class ConfiguratorProfilesTests
         var profilesDirectory = ProfilesDirectory(fixture);
         Directory.CreateDirectory(profilesDirectory);
         await File.WriteAllTextAsync(Path.Combine(profilesDirectory, "1cv8.pfl"), "saved", ct);
-        var snapshot = Path.Combine(fixture.Directory, "saved-profile");
+        var snapshot = Path.Combine(fixture.Directory, "saved-profile.zip");
         var profiles = fixture.ViewModel.ConfiguratorProfiles;
-        fixture.Files.FolderAnswer = snapshot;
+        fixture.Files.SaveAnswer = snapshot;
         await profiles.SaveCurrentCommand.ExecuteAsync(null);
         await File.WriteAllTextAsync(Path.Combine(profilesDirectory, "1cv8.pfl"), "current", ct);
 
         fixture.CacheUsage.Processes.Add(new PlatformProcess(4242, "1cv8", "\"C:\\1cv8\\bin\\1cv8.exe\" DESIGNER /F\"C:\\Base\""));
         fixture.Dialogs.ConfirmAnswer = true;
-        fixture.Files.FolderAnswer = snapshot;
+        fixture.Files.OpenAnswer = snapshot;
         await profiles.ApplySavedCommand.ExecuteAsync(null);
 
         Assert.Equal("current", await File.ReadAllTextAsync(Path.Combine(profilesDirectory, "1cv8.pfl"), ct));
@@ -170,16 +181,37 @@ public class ConfiguratorProfilesTests
     public async Task Apply_requires_existing_snapshot_and_shows_clear_error()
     {
         using var fixture = new ViewModelFixture();
-        var emptyDirectory = Path.Combine(fixture.Directory, "not-a-profile");
-        Directory.CreateDirectory(emptyDirectory);
-        fixture.Files.FolderAnswer = emptyDirectory;
+        var ct = TestContext.Current.CancellationToken;
+        var notProfile = Path.Combine(fixture.Directory, "not-a-profile.zip");
+        await File.WriteAllTextAsync(notProfile, "не архив", ct);
+        fixture.Files.OpenAnswer = notProfile;
         var profiles = fixture.ViewModel.ConfiguratorProfiles;
 
         await profiles.ApplySavedCommand.ExecuteAsync(null);
 
-        Assert.False(ConfiguratorProfileStore.IsSnapshot(emptyDirectory));
-        Assert.Contains("manifest.json", profiles.StatusText!, StringComparison.Ordinal);
-        Assert.Contains(fixture.Dialogs.Messages, m => m.Contains("manifest.json", StringComparison.Ordinal));
+        Assert.False(ConfiguratorProfileStore.IsSnapshot(notProfile));
+        Assert.Contains("архив", profiles.StatusText!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(fixture.Dialogs.Messages, m => m.Contains("архив", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Apply_legacy_directory_snapshot_restores_profile()
+    {
+        using var fixture = new ViewModelFixture();
+        var ct = TestContext.Current.CancellationToken;
+        var profilesDirectory = ProfilesDirectory(fixture);
+        Directory.CreateDirectory(profilesDirectory);
+        await File.WriteAllTextAsync(Path.Combine(profilesDirectory, "1cv8.pfl"), "current", ct);
+        var legacy = Path.Combine(fixture.Directory, "legacy-profile");
+        await WriteLegacySnapshotAsync(legacy, Encoding.UTF8.GetBytes("restored"));
+        fixture.Files.FolderAnswer = legacy;
+        fixture.Dialogs.ConfirmAnswer = true;
+        var profiles = fixture.ViewModel.ConfiguratorProfiles;
+
+        await profiles.ApplyLegacySavedCommand.ExecuteAsync(null);
+
+        Assert.Contains("применён", profiles.StatusText!, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("restored", await File.ReadAllTextAsync(Path.Combine(profilesDirectory, "1cv8.pfl"), ct));
     }
 
     [AvaloniaFact]
@@ -200,11 +232,50 @@ public class ConfiguratorProfilesTests
         Assert.NotNull(window.FindControl<Button>("SaveConfiguratorProfileButton")!.Command);
         Assert.NotNull(window.FindControl<Button>("UpdateConfiguratorProfileButton")!.Command);
         Assert.NotNull(window.FindControl<Button>("ApplyConfiguratorProfileButton")!.Command);
+        Assert.NotNull(window.FindControl<Button>("ApplyLegacyConfiguratorProfileButton")!.Command);
         window.Close();
     }
 
     private static string ProfilesDirectory(ViewModelFixture fixture) =>
         Path.Combine(fixture.Directory, "1C", "1cv8");
+
+    private static async Task<string> ReadArchiveTextAsync(string archivePath, string entryPath)
+    {
+        using var archive = ZipFile.OpenRead(archivePath);
+        var entry = archive.GetEntry(entryPath) ?? throw new InvalidOperationException($"В архиве нет записи «{entryPath}».");
+        await using var stream = entry.Open();
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return await reader.ReadToEndAsync();
+    }
+
+    private static async Task WriteLegacySnapshotAsync(string directory, byte[] pfl)
+    {
+        var filesDirectory = Path.Combine(directory, "files");
+        Directory.CreateDirectory(filesDirectory);
+        await File.WriteAllBytesAsync(Path.Combine(filesDirectory, "1cv8.pfl"), pfl);
+        var manifest = new ConfiguratorProfileManifest
+        {
+            Format = ConfiguratorProfileStore.FormatName,
+            Version = ConfiguratorProfileStore.LegacyVersion,
+            Id = Guid.NewGuid().ToString("D"),
+            Name = "Старый профиль",
+            CreatedAt = DateTimeOffset.Now,
+            UpdatedAt = DateTimeOffset.Now,
+            Files =
+            [
+                new ConfiguratorProfileFile
+                {
+                    Name = "1cv8.pfl",
+                    StoredPath = "files/1cv8.pfl",
+                    Sha256 = Convert.ToHexStringLower(SHA256.HashData(pfl)),
+                    Size = pfl.Length,
+                },
+            ],
+        };
+        await File.WriteAllBytesAsync(
+            Path.Combine(directory, ConfiguratorProfileStore.ManifestFileName),
+            JsonSerializer.SerializeToUtf8Bytes(manifest, LegacyJsonOptions));
+    }
 
     private static string CmnWithTemplate(string url) => """
         {

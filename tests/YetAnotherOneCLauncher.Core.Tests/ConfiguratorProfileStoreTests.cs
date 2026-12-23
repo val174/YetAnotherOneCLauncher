@@ -1,4 +1,8 @@
+using System.IO.Compression;
+using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using YetAnotherOneCLauncher.Core.Profiles;
 using YetAnotherOneCLauncher.Core.Text;
 
@@ -11,8 +15,14 @@ public class ConfiguratorProfileStoreTests
 
     private static readonly DateTimeOffset SecondTime = FirstTime.AddHours(1);
 
+    private static readonly JsonSerializerOptions LegacyJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+    };
+
     [Fact]
-    public async Task Save_copies_common_profiles_and_writes_manifest()
+    public async Task Save_copies_common_profiles_and_writes_manifest_into_archive()
     {
         using var temp = new TempDirectory();
         var source = temp.Combine("source");
@@ -22,7 +32,7 @@ public class ConfiguratorProfileStoreTests
         await File.WriteAllBytesAsync(source + Path.DirectorySeparatorChar + "1cv8.pfl", pfl);
         await File.WriteAllBytesAsync(source + Path.DirectorySeparatorChar + "1CV8CMN.PFL", cmn);
         await File.WriteAllTextAsync(source + Path.DirectorySeparatorChar + "other.pfl", "не профиль");
-        var snapshot = temp.Combine("snapshots", "Рабочий");
+        var snapshot = temp.Combine("snapshots", "Рабочий.zip");
 
         var result = await ConfiguratorProfileStore.SaveAsync(source, snapshot, "Рабочий", appVersion: "1.2.3", now: FirstTime);
 
@@ -34,6 +44,9 @@ public class ConfiguratorProfileStoreTests
         Assert.Equal("1.2.3", result.Manifest.AppVersion);
         Assert.Equal(FirstTime, result.Manifest.CreatedAt);
         Assert.Equal(FirstTime, result.Manifest.UpdatedAt);
+        Assert.Equal(ConfiguratorProfileStore.CurrentVersion, result.Manifest.Version);
+        Assert.Equal(snapshot, result.SnapshotPath);
+        Assert.True(File.Exists(snapshot));
         Assert.True(ConfiguratorProfileStore.IsSnapshot(snapshot));
         Assert.Equal(2, result.Manifest.Files.Count);
         Assert.DoesNotContain(result.Manifest.Files, f => f.Name.Contains("other", StringComparison.OrdinalIgnoreCase));
@@ -42,10 +55,10 @@ public class ConfiguratorProfileStoreTests
         Assert.True(read.Ok, read.Error);
         var savedPfl = read.Manifest!.Files.Single(f => f.Name.Equals("1cv8.pfl", StringComparison.OrdinalIgnoreCase));
         var savedCmn = read.Manifest.Files.Single(f => f.Name.Equals("1cv8cmn.pfl", StringComparison.OrdinalIgnoreCase));
-        Assert.Equal(pfl, await File.ReadAllBytesAsync(Path.Combine(snapshot, savedPfl.StoredPath)));
-        Assert.Equal(cmn, await File.ReadAllBytesAsync(Path.Combine(snapshot, savedCmn.StoredPath)));
-        Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(pfl)), savedPfl.Sha256);
-        Assert.False(File.Exists(Path.Combine(snapshot, "files", "other.pfl")));
+        Assert.Equal(pfl, await ReadArchiveEntryAsync(snapshot, savedPfl.StoredPath));
+        Assert.Equal(cmn, await ReadArchiveEntryAsync(snapshot, savedCmn.StoredPath));
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(pfl)), savedPfl.Sha256);
+        Assert.Null(await TryReadArchiveEntryAsync(snapshot, "files/other.pfl"));
     }
 
     [Fact]
@@ -64,7 +77,7 @@ public class ConfiguratorProfileStoreTests
         var secondUrl = new Uri(secondTemplate).AbsoluteUri;
         await File.WriteAllTextAsync(Path.Combine(source, "1cv8.pfl"), "{\r\n{\"\"},\r\n{\r\n{ \"\" }\r\n}\r\n}");
         await File.WriteAllTextAsync(Path.Combine(source, "1cv8cmn.pfl"), CmnWithTemplates(firstUrl, secondUrl));
-        var snapshot = temp.Combine("snapshot");
+        var snapshot = temp.Combine("snapshot.zip");
 
         var result = await ConfiguratorProfileStore.SaveAsync(source, snapshot, now: FirstTime);
 
@@ -74,7 +87,7 @@ public class ConfiguratorProfileStoreTests
         Assert.Equal(2, manifest.Templates.Count);
         var savedFirst = manifest.Templates.Single(t => t.SourceUrl == firstUrl);
         Assert.Equal(Path.GetFullPath(firstTemplate), savedFirst.OriginalPath);
-        Assert.Equal("шаблон один", await File.ReadAllTextAsync(Path.Combine(snapshot, savedFirst.StoredPath)));
+        Assert.Equal("шаблон один", Encoding.UTF8.GetString(await ReadArchiveEntryAsync(snapshot, savedFirst.StoredPath)));
         Assert.DoesNotContain(manifest.Templates, t => t.OriginalPath.EndsWith(".epf", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(manifest.Templates, t => t.SourceUrl.Contains("recent.epf", StringComparison.OrdinalIgnoreCase));
     }
@@ -91,7 +104,7 @@ public class ConfiguratorProfileStoreTests
         var missingUrl = new Uri(Path.Combine(temp.Path, "missing.st")).AbsoluteUri;
         await File.WriteAllTextAsync(Path.Combine(source, "1cv8.pfl"), "{\r\n{\"\"},\r\n{\r\n{ \"\" }\r\n}\r\n}");
         await File.WriteAllTextAsync(Path.Combine(source, "1cv8cmn.pfl"), CmnWithTemplates(existingUrl, missingUrl));
-        var snapshot = temp.Combine("snapshot");
+        var snapshot = temp.Combine("snapshot.zip");
 
         var result = await ConfiguratorProfileStore.SaveAsync(source, snapshot);
 
@@ -102,13 +115,13 @@ public class ConfiguratorProfileStoreTests
     }
 
     [Fact]
-    public async Task Save_refuses_existing_snapshot_without_overwrite_and_rejects_non_empty_directory()
+    public async Task Save_refuses_existing_archive_without_overwrite_and_rejects_directory_target()
     {
         using var temp = new TempDirectory();
         var source = temp.Combine("source");
         Directory.CreateDirectory(source);
         await File.WriteAllTextAsync(Path.Combine(source, "1cv8.pfl"), "first");
-        var snapshot = temp.Combine("snapshot");
+        var snapshot = temp.Combine("snapshot.zip");
         var first = await ConfiguratorProfileStore.SaveAsync(source, snapshot, now: FirstTime);
         Assert.True(first.Success, first.Error);
 
@@ -116,7 +129,7 @@ public class ConfiguratorProfileStoreTests
         var refused = await ConfiguratorProfileStore.SaveAsync(source, snapshot, now: SecondTime);
         Assert.False(refused.Success);
         Assert.Contains("уже есть", refused.Error, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("first", TextFileCodec.Decode(await File.ReadAllBytesAsync(Path.Combine(snapshot, "files", "1cv8.pfl"))).Text);
+        Assert.Equal("first", Encoding.UTF8.GetString(await ReadArchiveEntryAsync(snapshot, "files/1cv8.pfl")));
 
         var plainDirectory = temp.Combine("plain");
         Directory.CreateDirectory(plainDirectory);
@@ -124,20 +137,20 @@ public class ConfiguratorProfileStoreTests
         await File.WriteAllTextAsync(keep, "чужой файл");
         var rejected = await ConfiguratorProfileStore.SaveAsync(source, plainDirectory);
         Assert.False(rejected.Success);
-        Assert.Contains("не пуст", rejected.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("каталог", rejected.Error, StringComparison.OrdinalIgnoreCase);
         Assert.True(File.Exists(keep));
         Assert.False(ConfiguratorProfileStore.IsSnapshot(plainDirectory));
     }
 
     [Fact]
-    public async Task Overwrite_updates_existing_snapshot_and_keeps_previous_version()
+    public async Task Overwrite_updates_existing_archive_and_keeps_previous_version_next_to_it()
     {
         using var temp = new TempDirectory();
         var source = temp.Combine("source");
         Directory.CreateDirectory(source);
         await File.WriteAllTextAsync(Path.Combine(source, "1cv8.pfl"), "version-one");
         await File.WriteAllTextAsync(Path.Combine(source, "1cv8cmn.pfl"), "common-one");
-        var snapshot = temp.Combine("snapshot");
+        var snapshot = temp.Combine("snapshot.zip");
         var first = await ConfiguratorProfileStore.SaveAsync(source, snapshot, "Мой профиль", now: FirstTime);
         Assert.True(first.Success, first.Error);
         var firstManifest = first.Manifest!;
@@ -149,18 +162,47 @@ public class ConfiguratorProfileStoreTests
         Assert.True(updated.Success, updated.Error);
         Assert.True(updated.Overwritten);
         Assert.NotNull(updated.PreviousVersionPath);
-        Assert.True(Directory.Exists(updated.PreviousVersionPath));
+        Assert.True(File.Exists(updated.PreviousVersionPath));
+        Assert.Equal(temp.Path, Path.GetDirectoryName(updated.PreviousVersionPath));
+        Assert.Contains(".history-", Path.GetFileName(updated.PreviousVersionPath), StringComparison.Ordinal);
         var manifest = updated.Manifest!;
         Assert.Equal(firstManifest.Id, manifest.Id);
         Assert.Equal("Мой профиль", manifest.Name);
         Assert.Equal(FirstTime, manifest.CreatedAt);
         Assert.Equal(SecondTime, manifest.UpdatedAt);
-        Assert.Equal("version-two", await File.ReadAllTextAsync(Path.Combine(snapshot, "files", "1cv8.pfl")));
-        Assert.Equal("common-two", await File.ReadAllTextAsync(Path.Combine(snapshot, "files", "1cv8cmn.pfl")));
-        Assert.Equal("version-one", await File.ReadAllTextAsync(Path.Combine(updated.PreviousVersionPath!, "files", "1cv8.pfl")));
+        Assert.Equal("version-two", Encoding.UTF8.GetString(await ReadArchiveEntryAsync(snapshot, "files/1cv8.pfl")));
+        Assert.Equal("common-two", Encoding.UTF8.GetString(await ReadArchiveEntryAsync(snapshot, "files/1cv8cmn.pfl")));
+        Assert.Equal("version-one", Encoding.UTF8.GetString(await ReadArchiveEntryAsync(updated.PreviousVersionPath!, "files/1cv8.pfl")));
         var previousRead = ConfiguratorProfileStore.Read(updated.PreviousVersionPath!);
         Assert.True(previousRead.Ok, previousRead.Error);
-        Assert.Equal("version-one", await File.ReadAllTextAsync(Path.Combine(updated.PreviousVersionPath!, previousRead.Manifest!.Files.Single(f => f.Name == "1cv8.pfl").StoredPath)));
+        Assert.Equal("version-one", Encoding.UTF8.GetString(await ReadArchiveEntryAsync(updated.PreviousVersionPath!, previousRead.Manifest!.Files.Single(f => f.Name == "1cv8.pfl").StoredPath)));
+    }
+
+    [Fact]
+    public async Task Overwrite_keeps_only_three_history_files()
+    {
+        using var temp = new TempDirectory();
+        var source = temp.Combine("source");
+        Directory.CreateDirectory(source);
+        var snapshot = temp.Combine("saved-profile.zip");
+        for (var i = 1; i <= 5; i++)
+        {
+            await File.WriteAllTextAsync(Path.Combine(source, "1cv8.pfl"), "version-" + i.ToString(CultureInfo.InvariantCulture));
+            var result = await ConfiguratorProfileStore.SaveAsync(
+                source,
+                snapshot,
+                overwriteExisting: i > 1,
+                now: FirstTime.AddHours(i));
+            Assert.True(result.Success, result.Error);
+        }
+
+        var history = Directory.GetFiles(temp.Path, "saved-profile.history-*.zip")
+            .OrderBy(p => p, StringComparer.Ordinal)
+            .ToList();
+        Assert.Equal(ConfiguratorProfileStore.MaxHistoryFiles, history.Count);
+        Assert.DoesNotContain(history, p => p.Contains("20261218-100000-000", StringComparison.Ordinal));
+        Assert.Equal("version-5", Encoding.UTF8.GetString(await ReadArchiveEntryAsync(snapshot, "files/1cv8.pfl")));
+        Assert.Equal("version-2", Encoding.UTF8.GetString(await ReadArchiveEntryAsync(history[0], "files/1cv8.pfl")));
     }
 
     [Fact]
@@ -181,7 +223,7 @@ public class ConfiguratorProfileStoreTests
         var sourceCmn = Encoding.UTF8.GetBytes(CmnWithTemplates(oldUrl, oldUrl));
         await File.WriteAllBytesAsync(Path.Combine(source, "1cv8.pfl"), sourcePfl);
         await File.WriteAllBytesAsync(Path.Combine(source, "1cv8cmn.pfl"), sourceCmn);
-        var snapshot = temp.Combine("snapshot");
+        var snapshot = temp.Combine("snapshot.zip");
         var saved = await ConfiguratorProfileStore.SaveAsync(source, snapshot, "Профиль", now: FirstTime);
         Assert.True(saved.Success, saved.Error);
         Assert.Single(saved.Manifest!.Templates);
@@ -228,7 +270,7 @@ public class ConfiguratorProfileStoreTests
         Directory.CreateDirectory(source);
         var pfl = Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes("{\r\n{\"\"},\r\n{\r\n{ \"\" }\r\n}\r\n}")).ToArray();
         await File.WriteAllBytesAsync(Path.Combine(source, "1cv8.pfl"), pfl);
-        var snapshot = temp.Combine("snapshot");
+        var snapshot = temp.Combine("snapshot.zip");
         Assert.True((await ConfiguratorProfileStore.SaveAsync(source, snapshot)).Success);
 
         var applied = await ConfiguratorProfileStore.ApplyAsync(snapshot, target, temp.Combine("backup"));
@@ -241,7 +283,7 @@ public class ConfiguratorProfileStoreTests
     }
 
     [Fact]
-    public async Task Apply_rejects_corrupted_snapshot_without_changing_current_profiles()
+    public async Task Apply_rejects_corrupted_archive_without_changing_current_profiles()
     {
         using var temp = new TempDirectory();
         var source = temp.Combine("source");
@@ -249,9 +291,9 @@ public class ConfiguratorProfileStoreTests
         Directory.CreateDirectory(source);
         Directory.CreateDirectory(target);
         await File.WriteAllTextAsync(Path.Combine(source, "1cv8.pfl"), "snapshot");
-        var snapshot = temp.Combine("snapshot");
+        var snapshot = temp.Combine("snapshot.zip");
         Assert.True((await ConfiguratorProfileStore.SaveAsync(source, snapshot)).Success);
-        await File.WriteAllTextAsync(Path.Combine(snapshot, "files", "1cv8.pfl"), "tampered");
+        await ReplaceArchiveEntryAsync(snapshot, "files/1cv8.pfl", Encoding.UTF8.GetBytes("tampered"));
         var current = Path.Combine(target, "1cv8.pfl");
         await File.WriteAllTextAsync(current, "current");
 
@@ -264,17 +306,19 @@ public class ConfiguratorProfileStoreTests
     }
 
     [Fact]
-    public async Task Read_rejects_path_traversal_in_manifest()
+    public async Task Read_rejects_path_traversal_in_archive_manifest()
     {
         using var temp = new TempDirectory();
         var source = temp.Combine("source");
         Directory.CreateDirectory(source);
         await File.WriteAllTextAsync(Path.Combine(source, "1cv8.pfl"), "profile");
-        var snapshot = temp.Combine("snapshot");
+        var snapshot = temp.Combine("snapshot.zip");
         Assert.True((await ConfiguratorProfileStore.SaveAsync(source, snapshot)).Success);
-        var manifestPath = Path.Combine(snapshot, "manifest.json");
-        var manifest = await File.ReadAllTextAsync(manifestPath);
-        await File.WriteAllTextAsync(manifestPath, manifest.Replace("files/1cv8.pfl", "../outside.pfl", StringComparison.Ordinal));
+        var manifest = Encoding.UTF8.GetString(await ReadArchiveEntryAsync(snapshot, "manifest.json"));
+        await ReplaceArchiveEntryAsync(
+            snapshot,
+            "manifest.json",
+            Encoding.UTF8.GetBytes(manifest.Replace("files/1cv8.pfl", "../outside.pfl", StringComparison.Ordinal)));
 
         var read = ConfiguratorProfileStore.Read(snapshot);
 
@@ -283,12 +327,141 @@ public class ConfiguratorProfileStoreTests
     }
 
     [Fact]
+    public async Task Read_rejects_undeclared_archive_entry()
+    {
+        using var temp = new TempDirectory();
+        var source = temp.Combine("source");
+        Directory.CreateDirectory(source);
+        await File.WriteAllTextAsync(Path.Combine(source, "1cv8.pfl"), "profile");
+        var snapshot = temp.Combine("snapshot.zip");
+        Assert.True((await ConfiguratorProfileStore.SaveAsync(source, snapshot)).Success);
+        await AddArchiveEntryAsync(snapshot, "files/extra.txt", Encoding.UTF8.GetBytes("лишний"));
+
+        var read = ConfiguratorProfileStore.Read(snapshot);
+
+        Assert.False(read.Ok);
+        Assert.Contains("нет в манифесте", read.Error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Read_reports_missing_snapshot()
     {
         using var temp = new TempDirectory();
-        var read = ConfiguratorProfileStore.Read(temp.Path);
+        var read = ConfiguratorProfileStore.Read(temp.Combine("missing.zip"));
         Assert.False(read.Ok);
-        Assert.Contains("manifest.json", read.Error, StringComparison.Ordinal);
+        Assert.Contains("не найден", read.Error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Read_and_apply_support_legacy_directory_snapshot()
+    {
+        using var temp = new TempDirectory();
+        var source = temp.Combine("source");
+        var target = temp.Combine("target");
+        Directory.CreateDirectory(source);
+        var pfl = Encoding.UTF8.GetBytes("legacy-profile");
+        await File.WriteAllBytesAsync(Path.Combine(source, "1cv8.pfl"), pfl);
+        var snapshot = temp.Combine("legacy-snapshot");
+        await WriteLegacySnapshotAsync(snapshot, "Старый профиль", pfl);
+
+        Assert.True(ConfiguratorProfileStore.IsSnapshot(snapshot));
+        var read = ConfiguratorProfileStore.Read(snapshot);
+        Assert.True(read.Ok, read.Error);
+        Assert.Equal(ConfiguratorProfileStore.LegacyVersion, read.Manifest!.Version);
+        Assert.Equal("Старый профиль", read.Manifest.Name);
+
+        var applied = await ConfiguratorProfileStore.ApplyAsync(snapshot, target, temp.Combine("backup"));
+
+        Assert.True(applied.Success, applied.Error);
+        Assert.Equal(pfl, await File.ReadAllBytesAsync(Path.Combine(target, "1cv8.pfl")));
+    }
+
+    [Fact]
+    public async Task Apply_rejects_corrupted_legacy_directory_without_changing_current_profiles()
+    {
+        using var temp = new TempDirectory();
+        var target = temp.Combine("target");
+        Directory.CreateDirectory(target);
+        var current = Path.Combine(target, "1cv8.pfl");
+        await File.WriteAllTextAsync(current, "current");
+        var snapshot = temp.Combine("legacy-snapshot");
+        await WriteLegacySnapshotAsync(snapshot, "Старый профиль", Encoding.UTF8.GetBytes("snapshot"));
+        await File.WriteAllTextAsync(Path.Combine(snapshot, "files", "1cv8.pfl"), "tampered");
+
+        var result = await ConfiguratorProfileStore.ApplyAsync(snapshot, target, temp.Combine("backup"));
+
+        Assert.False(result.Success);
+        Assert.Contains("повреждён", result.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("current", await File.ReadAllTextAsync(current));
+        Assert.False(Directory.Exists(temp.Combine("backup")));
+    }
+
+    private static async Task<byte[]> ReadArchiveEntryAsync(string archivePath, string entryPath)
+    {
+        var bytes = await TryReadArchiveEntryAsync(archivePath, entryPath);
+        return bytes ?? throw new InvalidOperationException($"В архиве нет записи «{entryPath}».");
+    }
+
+    private static async Task<byte[]?> TryReadArchiveEntryAsync(string archivePath, string entryPath)
+    {
+        using var archive = ZipFile.OpenRead(archivePath);
+        var entry = archive.GetEntry(entryPath);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        using var stream = entry.Open();
+        using var memory = new MemoryStream();
+        await stream.CopyToAsync(memory);
+        return memory.ToArray();
+    }
+
+    private static async Task ReplaceArchiveEntryAsync(string archivePath, string entryPath, byte[] bytes)
+    {
+        using var archive = ZipFile.Open(archivePath, ZipArchiveMode.Update);
+        var entry = archive.GetEntry(entryPath) ?? throw new InvalidOperationException($"В архиве нет записи «{entryPath}».");
+        entry.Delete();
+        var replacement = archive.CreateEntry(entryPath, CompressionLevel.Optimal);
+        await using var stream = replacement.Open();
+        await stream.WriteAsync(bytes);
+    }
+
+    private static async Task AddArchiveEntryAsync(string archivePath, string entryPath, byte[] bytes)
+    {
+        using var archive = ZipFile.Open(archivePath, ZipArchiveMode.Update);
+        var entry = archive.CreateEntry(entryPath, CompressionLevel.Optimal);
+        await using var stream = entry.Open();
+        await stream.WriteAsync(bytes);
+    }
+
+    private static async Task WriteLegacySnapshotAsync(string directory, string name, byte[] pfl)
+    {
+        var filesDirectory = Path.Combine(directory, "files");
+        Directory.CreateDirectory(filesDirectory);
+        await File.WriteAllBytesAsync(Path.Combine(filesDirectory, "1cv8.pfl"), pfl);
+        var manifest = new ConfiguratorProfileManifest
+        {
+            Format = ConfiguratorProfileStore.FormatName,
+            Version = ConfiguratorProfileStore.LegacyVersion,
+            Id = Guid.NewGuid().ToString("D"),
+            Name = name,
+            CreatedAt = FirstTime,
+            UpdatedAt = FirstTime,
+            Files =
+            [
+                new ConfiguratorProfileFile
+                {
+                    Name = "1cv8.pfl",
+                    StoredPath = "files/1cv8.pfl",
+                    Sha256 = Convert.ToHexStringLower(SHA256.HashData(pfl)),
+                    Size = pfl.Length,
+                },
+            ],
+        };
+        await File.WriteAllBytesAsync(
+            Path.Combine(directory, ConfiguratorProfileStore.ManifestFileName),
+            JsonSerializer.SerializeToUtf8Bytes(manifest, LegacyJsonOptions));
     }
 
     private static string CmnWithTemplates(string firstUrl, string secondUrl)
